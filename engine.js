@@ -32,12 +32,13 @@
       libre: colIdx(h, 'libre utiliz.', 'libre utilizacion', 'libre'), ctrl: colIdx(h, 'in control-cal', 'en control calidad', 'control'),
       bloq: colIdx(h, 'bloqueado')
     };
+    const cDesc = colIdx(h, 'descripcion del material', 'texto breve de material', 'descripcion'), cUmb = colIdx(h, 'umb', 'um base');
     const miss = Object.entries(c).filter(([k, v]) => v < 0 && k !== 'ce').map(([k]) => k);
     if (miss.length) throw new Error('ZEXI_01: faltan columnas (' + miss.join(', ') + ')');
     const out = [];
     for (let i = hi + 1; i < rows.length; i++) {
       const r = rows[i]; if (!r || r[c.mat] == null || r[c.mat] === '') continue;
-      out.push({ mat: key(r[c.mat]), ce: c.ce >= 0 ? key(r[c.ce]) : '', alm: key(r[c.alm]), libre: num(r[c.libre]), ctrl: num(r[c.ctrl]), bloq: num(r[c.bloq]) });
+      out.push({ mat: key(r[c.mat]), ce: c.ce >= 0 ? key(r[c.ce]) : '', alm: key(r[c.alm]), libre: num(r[c.libre]), ctrl: num(r[c.ctrl]), bloq: num(r[c.bloq]), desc: cDesc >= 0 ? String(r[cDesc] ?? '').trim() : '', umb: cUmb >= 0 ? String(r[cUmb] ?? '').trim() : '' });
     }
     if (!out.length) throw new Error('ZEXI_01: el archivo no tiene filas de datos');
     return out;
@@ -355,6 +356,6 @@
     return { name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }) };
   }
 
-  const api = { VERSION: '20261125t', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
+  const api = { VERSION: '20261130m', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);
