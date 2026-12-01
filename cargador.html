@@ -1176,9 +1176,16 @@ function renderCen(){
     return `<tr><td><b>${esc(nomC(c))}</b> <span style="color:var(--mute)">${c}</span></td><td><input type="number" min="1" step="1" ${c===CENTRO?'id="capIn"':''} data-cap="${c}" value="${r&&r.capacidad?r.capacidad:(c===CENTRO&&D&&D.capacidad?D.capacidad:(CENTROS[c].cap||''))}"></td><td>${r?`listo para publicar · ${r.stats.skusConZexi} SKUs encontrados en el ZEXI`:'<span style="color:var(--mute)">sin datos en los archivos</span>'}</td></tr>`}).join('')+'</table>';
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
-renderFiles();renderCen();setTimeout(cargarFCGuardado,1500);
+let GUARD_P=null;
+const APP_BUILD='20261201h';
+// Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
+(async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
+  if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
+renderFiles();renderCen();setTimeout(()=>{GUARD_P=cargarFCGuardado()},1500);
 async function preview(){
   if(!files.zexi||!files.prev){$('bPub').disabled=true;msg('Faltan '+[!files.zexi&&'ZEXI',!files.prev&&'Preventa'].filter(Boolean).join(' y ')+'.',true);return}
+  // Espera a que terminen de leerse el pronóstico, el SL y los cierres guardados: si no, un centro puede publicarse sin FC.
+  if(FB){msg('Leyendo pronóstico y bases guardadas…');for(let i=0;i<100&&!GUARD_P;i++)await new Promise(r=>setTimeout(r,100));if(GUARD_P)try{await GUARD_P}catch(e){}}
   if(!MASTER)MASTER=(await (await fetch(CEN.master+'?v='+Date.now(),{cache:'no-store'})).json()).items;
   const today=new Date(),prev=files.prev.data,solo='*' in prev;
   const now=new Date(),pad=n=>String(n).padStart(2,'0'),gen=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
