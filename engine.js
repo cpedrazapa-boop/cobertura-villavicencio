@@ -286,8 +286,12 @@
     // Los maestros traen FC, entregas y ABC de Villavicencio: para otro centro se usan solo si se cargan sus archivos
     const nativo = CENTRO === ((master[0] && master[0].Centro) || 'AV19');
     const sl = extra.sl || null, canal = extra.canal || null, fc = extra.fc || null;
-    const day = today.getDate();
-    const BJ = day / 31 > 1 ? 1 : day / 30;
+    // Cierre de mes: si el pronóstico cargado es de un mes anterior (p. ej. el 1 de diciembre con el FC y el SL de noviembre),
+    // se mide contra el mes completo del pronóstico en vez del día 1 del mes nuevo.
+    const mesHoy = today.getMonth() + 1, mesFc = fc && extra.mes ? Number(extra.mes) : 0;
+    const cierre = mesFc && mesFc !== mesHoy ? mesFc : 0;
+    const day = cierre ? new Date(today.getFullYear() - (cierre > mesHoy ? 1 : 0), cierre, 0).getDate() : today.getDate();
+    const BJ = cierre ? 1 : (day / 31 > 1 ? 1 : day / 30);
     const semana = weeknum(today);
     const conteOf = {}; master.forEach(m => conteOf[key(m.Material)] = num(m.conte));
     // índices ZEXI
@@ -349,7 +353,7 @@
       return COLUMNS.map(c => { const x = v[c]; return typeof x === 'number' ? Math.round(x * 100) / 100 : (x == null ? null : x); });
     });
     const matched = master.filter(m => zByKey[key(m.Material) + CENTRO + CENTRO.replace(/\D/g, '') + '01']).length;
-    return { columns: COLUMNS, rows, dia: day, semana, centro: CENTRO, clientes: prev.clientes || null, d1day: prev.d1day || null, dias: prev.dias || null, stats: { zexi: zexiRows.length, tms: tmsRows.length, prevD1: Object.keys(prev.d1).length, prevD3: Object.keys(prev.d3).length, skusConZexi: matched } };
+    return { columns: COLUMNS, rows, dia: day, cierre: cierre || null, semana, centro: CENTRO, clientes: prev.clientes || null, d1day: prev.d1day || null, dias: prev.dias || null, stats: { zexi: zexiRows.length, tms: tmsRows.length, prevD1: Object.keys(prev.d1).length, prevD3: Object.keys(prev.d3).length, skusConZexi: matched } };
   }
 
   /* Elige la hoja correcta dentro de un libro (por nombre, o la primera) */
@@ -358,6 +362,6 @@
     return { name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }) };
   }
 
-  const api = { VERSION: '20261201s', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
+  const api = { VERSION: '20261201c', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);

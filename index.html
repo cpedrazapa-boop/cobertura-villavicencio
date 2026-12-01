@@ -360,8 +360,8 @@ nav.tabs button.on svg{color:#ff5a68}
 <div id="toast"></div>
 <div id="tip"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="centros.js?v=20261201s"></script>
-<script src="engine.js?v=20261201s"></script>
+<script src="centros.js?v=20261201c"></script>
+<script src="engine.js?v=20261201c"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, doc, getDoc, setDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -381,9 +381,11 @@ function estado(r){
 }
 const pill={'Stock out':'p-r','Bajo SS':'p-a','OK':'p-g','Sin venta':'p-n'};
 let MASTER=null,firstLoad=true,curVersion=null,FB=null,AUTH=null,USER=null;
+const MESES=['','enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
 function setData(d,info){
   try{if($('capIn')&&d.capacidad&&!pending)$('capIn').value=d.capacidad}catch(e){}
   D=d;cols=d.columns;
+  setTimeout(()=>{try{const st=$('stale');if(d.cierre&&st&&!st.querySelector('.cierre'))st.insertAdjacentHTML('beforeend',`<span class="badge cierre" title="El pronóstico cargado es de ${MESES[d.cierre]}: el cumplimiento se mide contra el mes completo. Carga el pronóstico del mes nuevo para empezar a medir este mes.">Cierre de ${MESES[d.cierre]}</span>`)}catch(e){}},0);
   rows=d.rows.map(a=>{const o={};cols.forEach((c,i)=>o[c]=a[i]);o.Estado=estado(o);return o});
   if(firstLoad){
     let saved=null;try{saved=JSON.parse(localStorage.getItem('cov_cols'))}catch(e){}
@@ -403,7 +405,7 @@ async function loadChunks(meta){
   await cargarT1();
   CLIENTES=null;
   if(meta.kchunks){try{const ks=await Promise.all(Array.from({length:meta.kchunks},(_,i)=>getDoc(doc(FB,COL,'k'+i))));CLIENTES={};for(const k of ks){const b=k.exists()?k.data():null;if(b&&b.version===meta.version)Object.assign(CLIENTES,JSON.parse(b.data))}}catch(e){CLIENTES=null}}
-  setData({columns:meta.columns,rows:all,d1day:meta.d1day||null,dias:meta.dias||null,dia:meta.dia||null,capacidad:meta.capacidad||null,semana:meta.semana,centro:meta.centro,generado:meta.generado},meta.por?'por '+meta.por:'');
+  setData({columns:meta.columns,rows:all,d1day:meta.d1day||null,dias:meta.dias||null,dia:meta.dia||null,cierre:meta.cierre||null,capacidad:meta.capacidad||null,semana:meta.semana,centro:meta.centro,generado:meta.generado},meta.por?'por '+meta.por:'');
   return true;
 }
 const CENTROS=window.CENTROS||{AV19:{nombre:'Villavicencio',col:'cobertura',master:'master.json',data:'data.json',cap:36554}};
@@ -539,7 +541,7 @@ function renderView(){
   if(VIEW==='d1')k=[['SKUs con venta',f.length,''],['Cobertura < 4 días',cnt('tot1',4),'r'],['Cobertura 4–6 días',f.filter(r=>r.tot1>=4&&r.tot1<=6).length,'a'],['Cobertura negativa',cnt('tot1',0),'r']];
   if(VIEW==='d3')k=[['SKUs',f.length,''],['TOTAL DC negativo',cnt('tot3',0),'r'],['TOTAL DC < 2',cnt('tot3',2),'a'],['En riesgo sin plan de producción',f.filter(r=>r.planta==='Sin Plan'&&r.tot3<2).length,'a']];
   if(VIEW==='canal'){const s=k=>f.reduce((a,r)=>a+N(r[k]),0),ent=s('Volumen Entregado');
-    k=[['Entregado CD',f0.format(ent),''],['CD vs FC MTD',f0.format(dv(ent,s('FC MES'))*100)+' %',''],['% KA',f0.format(dv(s('Entregado KA'),ent)*100)+' %',''],['% TAT',f0.format(dv(s('Entregado TAT'),ent)*100)+' %',''],['% Socios',f0.format(dv(s('Entregado Socios'),ent)*100)+' %',''],['FC Mes − Entregado',f0.format(s('FC TOTAL CD')-ent),'a']]}
+    k=[['Entregado CD',f0.format(ent),''],[D&&D.cierre?'CD vs FC '+MESES[D.cierre]:'CD vs FC MTD',f0.format(dv(ent,s('FC MES'))*100)+' %',''],['% KA',f0.format(dv(s('Entregado KA'),ent)*100)+' %',''],['% TAT',f0.format(dv(s('Entregado TAT'),ent)*100)+' %',''],['% Socios',f0.format(dv(s('Entregado Socios'),ent)*100)+' %',''],['FC Mes − Entregado',f0.format(s('FC TOTAL CD')-ent),'a']]}
   if(VIEW==='rot'){k=kpisRot(f,info);chartsRot(f,info)}
   $('kpis').innerHTML=k.map(([l,v,c,sub])=>`<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${v}</div>${sub?`<div class="s">${sub}</div>`:''}</div>`).join('');
   $('foot').textContent=`${ft.length} SKUs. ${V.note}`;
@@ -1041,7 +1043,8 @@ function renderFiles(){
     if(!f&&k==='t1')return `<div class="fitem"><span>–</span><b>${TIPOS[k]}</b><span>No cargado: la pestaña Tránsitos T1 sigue mostrando la última carga.</span></div>`;
     if(!f&&(k==='sl1'||k==='sl2')){const g=Object.entries(SL_GUARDADO[k]).filter(([c])=>CENTROS[c]);
       return `<div class="fitem ${g.length?'ok':''}"><span>${g.length?'✓':'–'}</span><b>${TIPOS[k]}</b><span>${g.length?'Usando el guardado: '+g.map(([c,x])=>`${nomC(c)} (cargado ${esc(x.cargado||'')})`).join(' · ')+'. Súbelo de nuevo cuando quieras actualizarlo.':'No cargado (opcional)'}</span></div>`}
-    if(!f&&k==='fc'){const g=Object.entries(FC_GUARDADO).filter(([c])=>CENTROS[c]);
+    if(!f&&k==='fc'){const g=Object.entries(FC_GUARDADO).filter(([c])=>CENTROS[c]);const mHoy=new Date().getMonth()+1,viejo=g.some(([c,x])=>x.mes&&Number(x.mes)!==mHoy);
+      if(g.length&&viejo)return `<div class="fitem warn"><span>!</span><b>${TIPOS[k]} (mensual)</b><span>El pronóstico guardado es de ${MESES[Number(g[0][1].mes)]||'otro mes'} y ya estamos en ${MESES[mHoy]}. Mientras no cargues el nuevo, Entregado por canal se mide como cierre de ${MESES[Number(g[0][1].mes)]} (mes completo). Sube el pronóstico de ${MESES[mHoy]} cuando lo tengas.</span></div>`;
       return `<div class="fitem ${g.length?'ok':''}"><span>${g.length?'✓':'–'}</span><b>${TIPOS[k]} (mensual)</b><span>${g.length?'Usando el guardado: '+g.map(([c,x])=>`${nomC(c)} mes ${x.mes||'?'} (cargado ${esc(x.cargado||'')})`).join(' · ')+'. Para cambiarlo, sube el nuevo archivo: reemplaza a este.':'No hay pronóstico guardado: Villavicencio usa el FC del Excel y Yopal queda sin FC. Súbelo una vez al mes.'}</span></div>`}
     if(!f&&k==='cli')return `<div class="fitem ${CLI_GUARDADO?'ok':''}"><span>${CLI_GUARDADO?'✓':'–'}</span><b>${TIPOS[k]} (ocasional)</b><span>${CLI_GUARDADO?`Usando el guardado: ${f0.format(Object.keys(CLI_GUARDADO.map).length)} clientes (cargado ${esc(CLI_GUARDADO.cargado||'')}).`:'No hay maestro guardado: los clientes se verán solo con su código.'}</span></div>`;
     if(!f)return `<div class="fitem ${need?'err':''}"><span>${need?'✗':'–'}</span><b>${TIPOS[k]}</b><span>${need?'Falta (obligatorio)':'No cargado (opcional)'}</span></div>`;
@@ -1065,7 +1068,7 @@ function renderCitEst(){const el=$('stCit');if(!el)return;const cs=CODS.filter(c
 async function cargarCitEst(){if(!FB)return;for(const c of CODS){try{const d=await getDoc(doc(FB,CENTROS[c].col,'citas'));if(d.exists()){const b=d.data(),L=JSON.parse(b.data);CIT_EST[c]={act:b.actualizado||'',dias:[...new Set(L.map(x=>x[0]))].sort()}}}catch(e){}}renderCitEst()}
 async function addFiles(list){
   if(typeof XLSX==='undefined'||typeof Engine==='undefined'){msg('No cargó el lector de Excel; recarga la página',true);return}
-  if(Engine.VERSION!=='20261201s'){msg('Tu navegador está usando una versión vieja del motor de cálculo. Recarga la página con Ctrl+F5 y vuelve a subir los archivos.',true);return}
+  if(Engine.VERSION!=='20261201c'){msg('Tu navegador está usando una versión vieja del motor de cálculo. Recarga la página con Ctrl+F5 y vuelve a subir los archivos.',true);return}
   extras.length=0;
   for(const f of list){
     msg('Leyendo '+f.name+'…');
@@ -1154,7 +1157,8 @@ async function preview(){
     const sl=files.sl1&&files.sl1.data.sol?files.sl1.data.sol[c]||null:(SL_GUARDADO.sl1[c]?SL_GUARDADO.sl1[c].data:null);
     const canal=files.sl2&&files.sl2.data.canal?files.sl2.data.canal[c]||null:(SL_GUARDADO.sl2[c]?SL_GUARDADO.sl2[c].data:null);
     const fc=files.fc?(files.fc.data.fc[c]||null):(FC_GUARDADO[c]?FC_GUARDADO[c].fc:null);
-    const r=Engine.compute(MASTER,files.zexi.data,files.tms?files.tms.data:[],prev,today,c,{sl,canal,fc});
+    const mes=files.fc?files.fc.data.mes:(FC_GUARDADO[c]?FC_GUARDADO[c].mes:null);
+    const r=Engine.compute(MASTER,files.zexi.data,files.tms?files.tms.data:[],prev,today,c,{sl,canal,fc,mes});
     r.generado=gen;const inp=document.querySelector(`#cenTbl input[data-cap="${c}"]`);r.capacidad=N(inp&&inp.value)||CENTROS[c].cap||null;
     if(files.t1){const MM={};MASTER.forEach(m=>MM[String(m.Material)]=m);r.t1=files.t1.data.filter(x=>x.ce===c).map(x=>{const m=MM[x.mat],q=m?(+m.conte||0):0;return [x.mat,x.fecha,x.cant,Math.round(x.cant*q/1e3)/100,x.origen,x.placa,x.entrega]})}
     r.mkt=mktDe(files.zexi.data,c);
@@ -1210,7 +1214,7 @@ $('bPub').onclick=async()=>{
       if(P.t1)batch.set(doc(FB,col,'t1'),{cargado:P.generado,data:JSON.stringify(P.t1)});
       if(P.mkt)batch.set(doc(FB,col,'mkt'),{cargado:P.generado,data:JSON.stringify(P.mkt)});
       if(files.fc&&files.fc.data.fc[c])batch.set(doc(FB,col,'fc'),{mes:files.fc.data.mes||null,cargado:P.generado,data:JSON.stringify(files.fc.data.fc[c])});
-      batch.set(doc(FB,col,'meta'),{version,chunks:n,kchunks:kc.length,d1day:P.d1day||null,dias:P.dias||null,dia:P.dia||null,capacidad:P.capacidad||null,columns:P.columns,semana:P.semana,centro:c,generado:P.generado,por:USER.displayName||USER.email,stats:P.stats});
+      batch.set(doc(FB,col,'meta'),{version,chunks:n,kchunks:kc.length,d1day:P.d1day||null,dias:P.dias||null,dia:P.dia||null,cierre:P.cierre||null,capacidad:P.capacidad||null,columns:P.columns,semana:P.semana,centro:c,generado:P.generado,por:USER.displayName||USER.email,stats:P.stats});
       await batch.commit();ok.push(nomC(c));
     }catch(e){bad.push(nomC(c)+(e&&e.code==='permission-denied'?' (Firebase no dejó guardar: revisa que las reglas incluyan '+col+')':' ('+(e.code||e.message||e)+')'))}
   }
