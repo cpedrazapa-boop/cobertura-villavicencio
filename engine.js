@@ -8,15 +8,17 @@
   const key = v => { if (v == null) return ''; const s = String(v).trim(); return /^\d+(\.0+)?$/.test(s) ? String(parseInt(s, 10)) : s.toUpperCase(); };
   const div = (a, b) => (b ? a / b : 0); // IFERROR(a/b,0)
 
+  // encabezados de tablas dinámicas: "Suma de Volumen…" = "Volumen…"
+  const hnorm = s => norm(s).replace(/^(suma|sum|promedio|recuento|cuenta) (de |of )?/, '');
   function findHeader(rows, mustHave, maxScan = 15) {
     for (let i = 0; i < Math.min(rows.length, maxScan); i++) {
-      const h = (rows[i] || []).map(norm);
+      const h = (rows[i] || []).map(hnorm);
       if (mustHave.every(m => h.some(x => x === m || x.startsWith(m)))) return i;
     }
     return -1;
   }
   function colIdx(hdr, ...cands) {
-    const h = hdr.map(norm);
+    const h = hdr.map(hnorm);
     for (const c of cands) { const i = h.findIndex(x => x === c); if (i >= 0) return i; }
     for (const c of cands) { const i = h.findIndex(x => x.startsWith(c)); if (i >= 0) return i; }
     return -1;
@@ -356,6 +358,6 @@
     return { name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }) };
   }
 
-  const api = { VERSION: '20261130m', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
+  const api = { VERSION: '20261201s', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);
