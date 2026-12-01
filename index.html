@@ -534,6 +534,7 @@ function renderMesSel(){const el=$('mesSel');if(!el)return;if(VIEW!=='canal'||!M
   const act=datosMesKey(),otros=MESES_ARCH.filter(k=>k!==act||D&&D.cierre);
   el.innerHTML=`<span>Mes</span><button data-mes="" class="${CMES?'':'on'}">${D&&D.cierre?'Publicado ('+esc(nomMes(act))+' · cierre)':'En curso'+(act?' · '+esc(nomMes(act)):'')}</button>`+otros.filter(k=>!(D&&D.cierre&&k===act)).map(k=>`<button data-mes="${k}" class="${CMES===k?'on':''}">${esc(nomMes(k))}</button>`).join('')+(CMES&&ARCH[CMES]?`<small>Guardado ${esc(ARCH[CMES].cargado||'')} · mes completo: CD vs FC contra el FC total del mes.</small>`:'');
   el.querySelectorAll('button').forEach(b=>b.onclick=()=>abrirMes(b.dataset.mes))}
+let ARCH_PREV={};
 function renderView(){
   const V=VIEWS[VIEW];$('bCols').style.display='none';$('cols').style.display='none';
   const [sk,sd]=vSort[VIEW]||V.sort;
@@ -1156,6 +1157,8 @@ async function cargarFCGuardado(){
   try{const m=await getDoc(doc(FB,CLI_COL(),'cmeta'));if(m.exists()){const b=m.data(),parts=await Promise.all(Array.from({length:b.chunks},(_,i)=>getDoc(doc(FB,CLI_COL(),'cm'+i))));const map={};parts.forEach(p=>{if(p.exists())Object.assign(map,JSON.parse(p.data().data))});CLI_GUARDADO={cargado:b.cargado,map}}}catch(e){}
   cargarCitEst();
   for(const c of CODS)for(const t of ['sl1','sl2']){try{const d=await getDoc(doc(FB,CENTROS[c].col,t));if(d.exists()){const b=d.data();SL_GUARDADO[t][c]={cargado:b.cargado,data:JSON.parse(b.data)}}}catch(e){}}
+  {const t=new Date(),pm=new Date(t.getFullYear(),t.getMonth()-1,1),pk=pm.getFullYear()+'-'+String(pm.getMonth()+1).padStart(2,'0');
+   for(const c of CODS){try{const d=await getDoc(doc(FB,CENTROS[c].col,'mes_'+pk));if(d.exists()){const b=d.data();ARCH_PREV[c]={mes:pk,ent:+b.ent||0,cierre:!!b.cierre}}}catch(e){}}}
   for(const c of CODS){try{const d=await getDoc(doc(FB,CENTROS[c].col,'fc'));if(d.exists()){const b=d.data();FC_GUARDADO[c]={mes:b.mes,cargado:b.cargado,fc:JSON.parse(b.data)}}}catch(e){}}
   renderFiles();
 }
@@ -1171,13 +1174,16 @@ async function preview(){
   const today=new Date(),prev=files.prev.data,solo='*' in prev;
   const now=new Date(),pad=n=>String(n).padStart(2,'0'),gen=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
   const cs=CODS.filter(c=>files.zexi.data.some(z=>z.ce===c)).filter(c=>!solo||c===CENTRO);
-  const out={};
+  const out={},slViejo=[];
   for(const c of cs){
     const sl=files.sl1&&files.sl1.data.sol?files.sl1.data.sol[c]||null:(SL_GUARDADO.sl1[c]?SL_GUARDADO.sl1[c].data:null);
     const canal=files.sl2&&files.sl2.data.canal?files.sl2.data.canal[c]||null:(SL_GUARDADO.sl2[c]?SL_GUARDADO.sl2[c].data:null);
     const fc=files.fc?(files.fc.data.fc[c]||null):(FC_GUARDADO[c]?FC_GUARDADO[c].fc:null);
     const mes=files.fc?files.fc.data.mes:(FC_GUARDADO[c]?FC_GUARDADO[c].mes:null);
-    const r=Engine.compute(MASTER,files.zexi.data,files.tms?files.tms.data:[],prev,today,c,{sl,canal,fc,mes});
+    let r=Engine.compute(MASTER,files.zexi.data,files.tms?files.tms.data:[],prev,today,c,{sl,canal,fc,mes});
+    // Mes nuevo con el SL del mes pasado: si lo entregado es igual al cierre guardado del mes anterior, ese SL es viejo y el mes arranca en 0.
+    {const a=ARCH_PREV[c],ie=r.columns.indexOf('Volumen Entregado'),ent=r.rows.reduce((x,row)=>x+(+row[ie]||0),0);
+     if(!r.cierre&&a&&a.ent>0&&ent>0&&Math.abs(ent-a.ent)<=a.ent*0.003){r=Engine.compute(MASTER,files.zexi.data,files.tms?files.tms.data:[],prev,today,c,{sl:{},canal:{},fc,mes});r.slViejo=a.mes;slViejo.push(nomC(c))}}
     r.generado=gen;const inp=document.querySelector(`#cenTbl input[data-cap="${c}"]`);r.capacidad=N(inp&&inp.value)||CENTROS[c].cap||null;
     if(files.t1){const MM={};MASTER.forEach(m=>MM[String(m.Material)]=m);r.t1=files.t1.data.filter(x=>x.ce===c).map(x=>{const m=MM[x.mat],q=m?(+m.conte||0):0;return [x.mat,x.fecha,x.cant,Math.round(x.cant*q/1e3)/100,x.origen,x.placa,x.entrega]})}
     r.mkt=mktDe(files.zexi.data,c);
@@ -1188,7 +1194,7 @@ async function preview(){
   if(pending[CENTRO]&&pending[CENTRO].t1)T1={cargado:'vista previa',data:pending[CENTRO].t1};
   if(pending[CENTRO]&&pending[CENTRO].mkt)MKT={cargado:'vista previa',data:pending[CENTRO].mkt};
   if(pending[CENTRO]){CLIENTES=conNombres(pending[CENTRO].clientes)||null;setData(pending[CENTRO],'vista previa sin publicar');$('stale').innerHTML='<span class="badge">Vista previa</span>'}
-  msg(`Listo para publicar: ${Object.keys(pending).map(nomC).join(' y ')}. Estás viendo ${nomC(CENTRO)}; revisa y publica.`+(solo?' (Preventa en formato del Excel: solo se publica este centro.)':''));
+  msg(`Listo para publicar: ${Object.keys(pending).map(nomC).join(' y ')}. Estás viendo ${nomC(CENTRO)}; revisa y publica.`+(solo?' (Preventa en formato del Excel: solo se publica este centro.)':'')+(slViejo.length?` Ojo: el SL cargado en ${slViejo.join(' y ')} es el de ${nomMes(Object.values(ARCH_PREV)[0].mes).toLowerCase()} (igual al cierre guardado), así que este mes arranca con entregado en 0 hasta que subas el SL del mes nuevo.`:''));
   $('bPub').disabled=!(FB&&puedeEditar());
   if(!FB)msg('Vista previa local: falta configurar Firebase para poder publicar.',true);
   else if(!USER)msg('Entra con tu correo y contraseña para publicar.',true);
