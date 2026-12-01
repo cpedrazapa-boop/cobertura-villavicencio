@@ -409,6 +409,7 @@ async function loadChunks(meta){
   CLIENTES=null;
   if(meta.kchunks){try{const ks=await Promise.all(Array.from({length:meta.kchunks},(_,i)=>getDoc(doc(FB,COL,'k'+i))));CLIENTES={};for(const k of ks){const b=k.exists()?k.data():null;if(b&&b.version===meta.version)Object.assign(CLIENTES,JSON.parse(b.data))}}catch(e){CLIENTES=null}}
   setData({columns:meta.columns,rows:all,d1day:meta.d1day||null,dias:meta.dias||null,dia:meta.dia||null,cierre:meta.cierre||null,capacidad:meta.capacidad||null,semana:meta.semana,centro:meta.centro,generado:meta.generado},meta.por?'por '+meta.por:'');
+  cargarMeses().then(()=>{if(VIEW==='canal')render()});
   return true;
 }
 const CENTROS=window.CENTROS||{AV19:{nombre:'Villavicencio',col:'cobertura',master:'master.json',data:'data.json',cap:36554}};
@@ -524,7 +525,10 @@ let vSort={};
 let MESES_ARCH=[],ARCH={},CMES='';const ACOLS=['Material','Descripcion','Marca','Lines','tipo','ABC','FC TOTAL CD','Entregado KA','Entregado TAT','Entregado Socios','Volumen Entregado'];
 const nomMes=k=>{const [y,m]=k.split('-');return MESES[+m].charAt(0).toUpperCase()+MESES[+m].slice(1)+' '+y};
 async function cargarMeses(){MESES_ARCH=[];ARCH={};if(!FB)return;try{const d=await getDoc(doc(FB,COL,'meses'));if(d.exists())MESES_ARCH=(d.data().lista||[]).slice().sort().reverse()}catch(e){}
-  if(CMES&&!MESES_ARCH.includes(CMES))CMES=''}
+  if(CMES&&!MESES_ARCH.includes(CMES))CMES='';
+  PREV_ENT=null;try{const g=String(D&&D.generado||''),y=+g.slice(0,4),m=+g.slice(5,7);if(g&&!(D&&D.cierre)){const pm=new Date(y,m-2,1),pk=pm.getFullYear()+'-'+String(pm.getMonth()+1).padStart(2,'0');
+    if(MESES_ARCH.includes(pk)){const d=await getDoc(doc(FB,COL,'mes_'+pk));if(d.exists()&&d.data().cierre)PREV_ENT={mes:pk,ent:+d.data().ent||0}}}}catch(e){}}
+let PREV_ENT=null;
 async function abrirMes(k){if(!k){CMES='';render();return}
   if(!ARCH[k]){try{const d=await getDoc(doc(FB,COL,'mes_'+k));if(!d.exists())return;const b=d.data();ARCH[k]={cargado:b.cargado,cierre:b.cierre,rows:JSON.parse(b.data).map(a=>{const o={};ACOLS.forEach((c,i)=>o[c]=a[i]);o['FC MES']=o['FC TOTAL CD'];o['Venta Total']=(+o['Volumen Entregado']||0)+(+o['FC TOTAL CD']||0);o.Estado='';return o})}}catch(e){return}}
   CMES=k;render()}
@@ -539,7 +543,11 @@ function renderView(){
   const V=VIEWS[VIEW];$('bCols').style.display='none';$('cols').style.display='none';
   const [sk,sd]=vSort[VIEW]||V.sort;
   const arch=VIEW==='canal'&&CMES&&ARCH[CMES];renderMesSel();
-  let f;if(arch){const bk=rows;rows=ARCH[CMES].rows;try{f=filtered()}finally{rows=bk}f=f.map(derive).filter(V.filter)}else f=filtered().map(derive).filter(V.filter);
+  let f,slViejo=false;if(arch){const bk=rows;rows=ARCH[CMES].rows;try{f=filtered()}finally{rows=bk}f=f.map(derive).filter(V.filter)}else{f=filtered().map(derive);
+    // Publicado con el SL del mes pasado (igual al cierre guardado): el mes en curso aún no tiene entregas.
+    if(VIEW==='canal'&&PREV_ENT&&PREV_ENT.ent>0){const e=rows.reduce((a,r)=>a+N(r['Volumen Entregado']),0);if(e>0&&Math.abs(e-PREV_ENT.ent)<=PREV_ENT.ent*0.003){slViejo=true;
+      f=f.map(r=>Object.assign({},r,{'Entregado KA':0,'Entregado TAT':0,'Entregado Socios':0,'Volumen Entregado':0,pKA:0,pTAT:0,pSoc:0,cdfc:0,falta:N(r['FC TOTAL CD'])}))}}
+    f=f.filter(V.filter)}
   const info=V.prep?V.prep(f):null;
   f.sort((a,b)=>{const x=a[sk],y=b[sk];if(x==null||x==='')return 1;if(y==null||y==='')return -1;return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y)))*sd});
   const ft=V.show?f.filter(V.show):f;
@@ -563,6 +571,7 @@ function renderView(){
     k=[['Entregado CD',f0.format(ent),''],[arch?'CD vs FC '+nomMes(CMES).toLowerCase():D&&D.cierre?'CD vs FC '+MESES[D.cierre]:'CD vs FC MTD',f0.format(dv(ent,s('FC MES'))*100)+' %',''],['% KA',f0.format(dv(s('Entregado KA'),ent)*100)+' %',''],['% TAT',f0.format(dv(s('Entregado TAT'),ent)*100)+' %',''],['% Socios',f0.format(dv(s('Entregado Socios'),ent)*100)+' %',''],['FC Mes − Entregado',f0.format(s('FC TOTAL CD')-ent),'a']]}
   if(VIEW==='rot'){k=kpisRot(f,info);chartsRot(f,info)}
   $('kpis').innerHTML=k.map(([l,v,c,sub])=>`<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${v}</div>${sub?`<div class="s">${sub}</div>`:''}</div>`).join('');
+  if(slViejo)$('mesSel').insertAdjacentHTML('beforeend',`<small style="color:#b42318;font-weight:600">El SL publicado es el de ${esc(nomMes(PREV_ENT.mes).toLowerCase())}: este mes aún no tiene entregas cargadas (se muestran en 0). Sube el SL del mes nuevo y publica.</small>`);
   $('foot').textContent=`${ft.length} SKUs. ${arch?'Mes guardado '+nomMes(CMES)+' (FC MTD = FC total del mes). ':''}${V.note}`;
   if(arch)T.tHead.querySelector('.vtitle').textContent=V.title+' · '+nomMes(CMES).toUpperCase();
 }
@@ -914,7 +923,7 @@ async function cargarCitas(){CITAS=null;if(!FB)return;try{const d=await getDoc(d
 const hoyISO=(o=0)=>{const d=new Date();d.setDate(d.getDate()+o);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const DSEM=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 function citaTxt(c){if(!c)return '<span class="cita no">Sin cita</span>';const d=new Date(c[0]+'T12:00:00'),cl=c[0]===hoyISO()?'hoy':c[0]===hoyISO(1)?'man':'',et=c[0]===hoyISO()?'Hoy':c[0]===hoyISO(1)?'Mañana':DSEM[d.getDay()]+' '+c[0].slice(8,10)+'/'+c[0].slice(5,7);return `<span class="cita ${cl}" title="Nro. de asignación ${esc(c[3]||'—')}${c[4]?' · '+esc(c[4]):''}">${et} · ${esc(c[1])}</span>`}
-async function cargarT1(){await cargarCitas();await cargarMkt();await cargarMeses();T1=null;if(!FB)return;try{const d=await getDoc(doc(FB,COL,'t1'));if(d.exists()){const b=d.data();T1={cargado:b.cargado,data:JSON.parse(b.data)}}}catch(e){}}
+async function cargarT1(){await cargarCitas();await cargarMkt();T1=null;if(!FB)return;try{const d=await getDoc(doc(FB,COL,'t1'));if(d.exists()){const b=d.data();T1={cargado:b.cargado,data:JSON.parse(b.data)}}}catch(e){}}
 function renderT1(){
   $('kpis').innerHTML='';
   if(!T1||!T1.data||!T1.data.length){$('charts').innerHTML='<div class="card full empty" style="grid-column:1/-1">No hay tránsitos T1 cargados para este centro. Súbelos desde el cargador con el listado de tránsitos intercompañías de SAP.</div>';$('foot').textContent='';return}
