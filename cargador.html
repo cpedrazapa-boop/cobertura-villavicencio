@@ -136,6 +136,8 @@ td.b{font-weight:700}
 .fitem b{font-weight:600}.fitem span{color:var(--mute)}
 #cenTbl table{border-collapse:collapse;font-size:13px;margin:6px 0}#cenTbl td,#cenTbl th{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;position:static}
 #cenTbl input{font:inherit;width:110px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.messel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 24px 0}.messel:empty{display:none}.messel>span{font-size:12.5px;color:var(--mute);font-weight:600;margin-right:2px}
+.messel button{border:1px solid var(--line);background:var(--card);color:inherit;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}.messel button.on{background:#c8102e;border-color:#c8102e;color:#fff;font-weight:600}.messel small{color:var(--mute);font-size:12px}
 .lgrp{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:14px;background:var(--card)}
 .lgh{display:flex;align-items:center;gap:12px;margin-bottom:10px}.lgn{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;background:var(--acc)}
 .lgrp.dia .lgn{background:#c8102e}.lgrp.cit .lgn{background:#1d7a46}.lgrp.fij .lgn{background:#667085}.lgrp.pub .lgn{background:#1b1f24}
@@ -348,6 +350,7 @@ nav.tabs button.on svg{color:#ff5a68}
   
   <span id="who" style="color:var(--mute);font-size:12px"></span><button id="bSalir" style="display:none">Salir</button>
 </div>
+<div id="mesSel" class="messel"></div>
 <section class="kpis" id="kpis"></section>
 
 <div id="cols"></div>
@@ -517,10 +520,25 @@ function derive(r){
   return Object.assign({},r,o);
 }
 let vSort={};
+/* ---------- Archivo mensual de Volumen entregado por canal ---------- */
+let MESES_ARCH=[],ARCH={},CMES='';const ACOLS=['Material','Descripcion','Marca','Lines','tipo','ABC','FC TOTAL CD','Entregado KA','Entregado TAT','Entregado Socios','Volumen Entregado'];
+const nomMes=k=>{const [y,m]=k.split('-');return MESES[+m].charAt(0).toUpperCase()+MESES[+m].slice(1)+' '+y};
+async function cargarMeses(){MESES_ARCH=[];ARCH={};if(!FB)return;try{const d=await getDoc(doc(FB,COL,'meses'));if(d.exists())MESES_ARCH=(d.data().lista||[]).slice().sort().reverse()}catch(e){}
+  if(CMES&&!MESES_ARCH.includes(CMES))CMES=''}
+async function abrirMes(k){if(!k){CMES='';render();return}
+  if(!ARCH[k]){try{const d=await getDoc(doc(FB,COL,'mes_'+k));if(!d.exists())return;const b=d.data();ARCH[k]={cargado:b.cargado,cierre:b.cierre,rows:JSON.parse(b.data).map(a=>{const o={};ACOLS.forEach((c,i)=>o[c]=a[i]);o['FC MES']=o['FC TOTAL CD'];o['Venta Total']=(+o['Volumen Entregado']||0)+(+o['FC TOTAL CD']||0);o.Estado='';return o})}}catch(e){return}}
+  CMES=k;render()}
+function mesActualKey(){const g=D&&D.generado?String(D.generado):'';return g?g.slice(0,7):''}
+function datosMesKey(){if(!D)return '';const g=String(D.generado||'');let y=+g.slice(0,4),m=+g.slice(5,7);if(D.cierre){if(D.cierre>m)y--;m=D.cierre}return y+'-'+String(m).padStart(2,'0')}
+function renderMesSel(){const el=$('mesSel');if(!el)return;if(VIEW!=='canal'||!MESES_ARCH.length){el.innerHTML='';return}
+  const act=datosMesKey(),otros=MESES_ARCH.filter(k=>k!==act||D&&D.cierre);
+  el.innerHTML=`<span>Mes</span><button data-mes="" class="${CMES?'':'on'}">${D&&D.cierre?'Publicado ('+esc(nomMes(act))+' · cierre)':'En curso'+(act?' · '+esc(nomMes(act)):'')}</button>`+otros.filter(k=>!(D&&D.cierre&&k===act)).map(k=>`<button data-mes="${k}" class="${CMES===k?'on':''}">${esc(nomMes(k))}</button>`).join('')+(CMES&&ARCH[CMES]?`<small>Guardado ${esc(ARCH[CMES].cargado||'')} · mes completo: CD vs FC contra el FC total del mes.</small>`:'');
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>abrirMes(b.dataset.mes))}
 function renderView(){
   const V=VIEWS[VIEW];$('bCols').style.display='none';$('cols').style.display='none';
   const [sk,sd]=vSort[VIEW]||V.sort;
-  const f=filtered().map(derive).filter(V.filter);
+  const arch=VIEW==='canal'&&CMES&&ARCH[CMES];renderMesSel();
+  let f;if(arch){const bk=rows;rows=ARCH[CMES].rows;try{f=filtered()}finally{rows=bk}f=f.map(derive).filter(V.filter)}else f=filtered().map(derive).filter(V.filter);
   const info=V.prep?V.prep(f):null;
   f.sort((a,b)=>{const x=a[sk],y=b[sk];if(x==null||x==='')return 1;if(y==null||y==='')return -1;return (typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y)))*sd});
   const ft=V.show?f.filter(V.show):f;
@@ -541,10 +559,11 @@ function renderView(){
   if(VIEW==='d1')k=[['SKUs con venta',f.length,''],['Cobertura < 4 días',cnt('tot1',4),'r'],['Cobertura 4–6 días',f.filter(r=>r.tot1>=4&&r.tot1<=6).length,'a'],['Cobertura negativa',cnt('tot1',0),'r']];
   if(VIEW==='d3')k=[['SKUs',f.length,''],['TOTAL DC negativo',cnt('tot3',0),'r'],['TOTAL DC < 2',cnt('tot3',2),'a'],['En riesgo sin plan de producción',f.filter(r=>r.planta==='Sin Plan'&&r.tot3<2).length,'a']];
   if(VIEW==='canal'){const s=k=>f.reduce((a,r)=>a+N(r[k]),0),ent=s('Volumen Entregado');
-    k=[['Entregado CD',f0.format(ent),''],[D&&D.cierre?'CD vs FC '+MESES[D.cierre]:'CD vs FC MTD',f0.format(dv(ent,s('FC MES'))*100)+' %',''],['% KA',f0.format(dv(s('Entregado KA'),ent)*100)+' %',''],['% TAT',f0.format(dv(s('Entregado TAT'),ent)*100)+' %',''],['% Socios',f0.format(dv(s('Entregado Socios'),ent)*100)+' %',''],['FC Mes − Entregado',f0.format(s('FC TOTAL CD')-ent),'a']]}
+    k=[['Entregado CD',f0.format(ent),''],[arch?'CD vs FC '+nomMes(CMES).toLowerCase():D&&D.cierre?'CD vs FC '+MESES[D.cierre]:'CD vs FC MTD',f0.format(dv(ent,s('FC MES'))*100)+' %',''],['% KA',f0.format(dv(s('Entregado KA'),ent)*100)+' %',''],['% TAT',f0.format(dv(s('Entregado TAT'),ent)*100)+' %',''],['% Socios',f0.format(dv(s('Entregado Socios'),ent)*100)+' %',''],['FC Mes − Entregado',f0.format(s('FC TOTAL CD')-ent),'a']]}
   if(VIEW==='rot'){k=kpisRot(f,info);chartsRot(f,info)}
   $('kpis').innerHTML=k.map(([l,v,c,sub])=>`<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${v}</div>${sub?`<div class="s">${sub}</div>`:''}</div>`).join('');
-  $('foot').textContent=`${ft.length} SKUs. ${V.note}`;
+  $('foot').textContent=`${ft.length} SKUs. ${arch?'Mes guardado '+nomMes(CMES)+' (FC MTD = FC total del mes). ':''}${V.note}`;
+  if(arch)T.tHead.querySelector('.vtitle').textContent=V.title+' · '+nomMes(CMES).toUpperCase();
 }
 
 /* ---------- Rotación y detalle por SKU ---------- */
@@ -894,7 +913,7 @@ async function cargarCitas(){CITAS=null;if(!FB)return;try{const d=await getDoc(d
 const hoyISO=(o=0)=>{const d=new Date();d.setDate(d.getDate()+o);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const DSEM=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 function citaTxt(c){if(!c)return '<span class="cita no">Sin cita</span>';const d=new Date(c[0]+'T12:00:00'),cl=c[0]===hoyISO()?'hoy':c[0]===hoyISO(1)?'man':'',et=c[0]===hoyISO()?'Hoy':c[0]===hoyISO(1)?'Mañana':DSEM[d.getDay()]+' '+c[0].slice(8,10)+'/'+c[0].slice(5,7);return `<span class="cita ${cl}" title="Nro. de asignación ${esc(c[3]||'—')}${c[4]?' · '+esc(c[4]):''}">${et} · ${esc(c[1])}</span>`}
-async function cargarT1(){await cargarCitas();await cargarMkt();T1=null;if(!FB)return;try{const d=await getDoc(doc(FB,COL,'t1'));if(d.exists()){const b=d.data();T1={cargado:b.cargado,data:JSON.parse(b.data)}}}catch(e){}}
+async function cargarT1(){await cargarCitas();await cargarMkt();await cargarMeses();T1=null;if(!FB)return;try{const d=await getDoc(doc(FB,COL,'t1'));if(d.exists()){const b=d.data();T1={cargado:b.cargado,data:JSON.parse(b.data)}}}catch(e){}}
 function renderT1(){
   $('kpis').innerHTML='';
   if(!T1||!T1.data||!T1.data.length){$('charts').innerHTML='<div class="card full empty" style="grid-column:1/-1">No hay tránsitos T1 cargados para este centro. Súbelos desde el cargador con el listado de tránsitos intercompañías de SAP.</div>';$('foot').textContent='';return}
@@ -977,7 +996,7 @@ function renderMkt(){
   copyData={h:['Material','Descripción','Categoría','UM','Bodega libre','Calidad','Bloqueo','Calle','Total en CD','Tránsito'],r:L.map(x=>[x.m,x.d,x.cat,x.u,x.lib,x.cal,x.blo,x.calle,x.cd,x.tr])};
   $('foot').textContent=`Materiales del ZEXI (${MKT.cargado||''}) que no están en el maestro de PT. Cantidades en la unidad base de SAP (UMB); no tienen FC, ABC ni cobertura.`;
 }
-function layout(){
+function layout(){try{if(VIEW!=='canal')$('mesSel').innerHTML=''}catch(e){}
   const sku=VIEW==='sku';
   document.querySelector('.bar').style.display=(sku||VIEW==='inicio'||VIEW==='mkt')?'none':'';
   document.querySelector('.wrap').style.display=(sku||VIEW==='ocu'||VIEW==='tso'||VIEW==='inicio'||VIEW==='t1'||VIEW==='mkt')?'none':'';
@@ -1214,12 +1233,22 @@ $('bPub').onclick=async()=>{
       if(P.t1)batch.set(doc(FB,col,'t1'),{cargado:P.generado,data:JSON.stringify(P.t1)});
       if(P.mkt)batch.set(doc(FB,col,'mkt'),{cargado:P.generado,data:JSON.stringify(P.mkt)});
       if(files.fc&&files.fc.data.fc[c])batch.set(doc(FB,col,'fc'),{mes:files.fc.data.mes||null,cargado:P.generado,data:JSON.stringify(files.fc.data.fc[c])});
+      try{const g=String(P.generado);let y=+g.slice(0,4),m=+g.slice(5,7),dHoy=+g.slice(8,10);if(P.cierre){if(P.cierre>m)y--;m=P.cierre}
+        const mk=y+'-'+String(m).padStart(2,'0'),cols=P.columns,ix=ACOLS.map(c=>cols.indexOf(c)),ie=cols.indexOf('Volumen Entregado'),ifc=cols.indexOf('FC TOTAL CD');
+        const data=P.rows.filter(r=>(+r[ie]||0)>0||(+r[ifc]||0)>0).map(r=>ix.map(i=>i<0?'':(typeof r[i]==='number'?Math.round(r[i]*1000)/1000:r[i]))),ent=data.reduce((a,r)=>a+(+r[10]||0),0);
+        const aref=doc(FB,col,'mes_'+mk);let prevA=null;try{const e=await getDoc(aref);if(e.exists())prevA=e.data()}catch(e){}
+        // En cierre (FC de un mes anterior) solo se guarda los primeros días del mes nuevo y si no baja lo entregado: así un SL del mes nuevo no pisa el cierre.
+        const guardar=!P.cierre||(dHoy<=5&&(!prevA||ent>=(+prevA.ent||0)));
+        if(guardar&&data.length){batch.set(aref,{mes:mk,cargado:P.generado,cierre:!!P.cierre,ent,data:JSON.stringify(data)});
+          let lista=[];try{const e=await getDoc(doc(FB,col,'meses'));if(e.exists())lista=e.data().lista||[]}catch(e){}
+          if(!lista.includes(mk)){lista.push(mk);lista.sort()}batch.set(doc(FB,col,'meses'),{lista});tsoMsg.push(`${nomC(c)}: entregado de ${nomMes(mk).toLowerCase()} guardado`)}}catch(e){}
       batch.set(doc(FB,col,'meta'),{version,chunks:n,kchunks:kc.length,d1day:P.d1day||null,dias:P.dias||null,dia:P.dia||null,cierre:P.cierre||null,capacidad:P.capacidad||null,columns:P.columns,semana:P.semana,centro:c,generado:P.generado,por:USER.displayName||USER.email,stats:P.stats});
       await batch.commit();ok.push(nomC(c));
     }catch(e){bad.push(nomC(c)+(e&&e.code==='permission-denied'?' (Firebase no dejó guardar: revisa que las reglas incluyan '+col+')':' ('+(e.code||e.message||e)+')'))}
   }
   if(files.cli&&ok.length&&!files.cli.guardado){try{await guardarClientes()}catch(e){bad.push('maestro de clientes ('+(e.code||e.message)+')')}}
   curVersion=null;for(const k in TSO_CACHE)delete TSO_CACHE[k];
+  try{await cargarMeses()}catch(e){}
   for(const c of Object.keys(pending)){if(files.sl1&&files.sl1.data.sol&&files.sl1.data.sol[c])SL_GUARDADO.sl1[c]={cargado:pending[c].generado,data:files.sl1.data.sol[c]};if(files.sl2&&files.sl2.data.canal&&files.sl2.data.canal[c])SL_GUARDADO.sl2[c]={cargado:pending[c].generado,data:files.sl2.data.canal[c]}}
   if(files.fc&&ok.length)files.fc.guardado=true;
   if(files.fc)for(const c of Object.keys(pending))if(files.fc.data.fc[c])FC_GUARDADO[c]={mes:files.fc.data.mes,cargado:pending[c].generado,fc:files.fc.data.fc[c]};
