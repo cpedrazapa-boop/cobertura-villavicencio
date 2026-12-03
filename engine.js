@@ -112,7 +112,14 @@
         });
         const clientes = {};
         for (const sku in cl) clientes[sku] = Object.entries(cl[sku]).map(([c, o]) => [c, Math.round(o.hl * 100) / 100, o.docs.size, o.tp, '', Math.round(o.hl1 * 100) / 100]).sort((a, b) => b[1] - a[1]);
-        out[cd] = { d1, d3, clientes, d1day, dias: [...new Set(rs.map(x => x.dia))].sort((a, b) => dist(a) - dist(b)) };
+        // Preventa por fecha de entrega real (el archivo trae el día del mes): {fecha: {sku: [tat, ka]}} y totales por fecha
+        const y0 = today.getFullYear(), m0 = today.getMonth(), fechaDe = d => { let dt = new Date(y0, m0, d); if (d < t - 10) dt = new Date(y0, m0 + 1, d); else if (d > t + 20) dt = new Date(y0, m0 - 1, d); return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0'); };
+        const por = {}, tf = {};
+        rs.forEach(x => { if (!x.dia) return; const f = fechaDe(x.dia), m = por[f] || (por[f] = {}), o = m[x.sku] || (m[x.sku] = [0, 0, 0]); const i = x.tp === 'ZCP1' ? 0 : x.tp === 'ZCP6' ? 1 : 2; o[i] += x.hl;
+          const T = tf[f] || (tf[f] = { tat: 0, ka: 0, otro: 0, cli: new Set(), docs: new Set() }); T[['tat', 'ka', 'otro'][i]] += x.hl; if (x.cli) T.cli.add(x.cli); if (x.doc != null) T.docs.add(x.doc); });
+        for (const f in por) for (const k in por[f]) por[f][k] = por[f][k].map(v => Math.round(v * 1000) / 1000);
+        const fechas = Object.keys(tf).sort().map(f => ({ f, tat: Math.round(tf[f].tat * 100) / 100, ka: Math.round(tf[f].ka * 100) / 100, otro: Math.round(tf[f].otro * 100) / 100, cli: tf[f].cli.size, docs: tf[f].docs.size }));
+        out[cd] = { d1, d3, clientes, d1day, dias: [...new Set(rs.map(x => x.dia))].sort((a, b) => dist(a) - dist(b)), fechas, por };
       }
       return out;
     }
@@ -362,6 +369,6 @@
     return { name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }) };
   }
 
-  const api = { VERSION: '20261201c', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
+  const api = { VERSION: '20261203p', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);

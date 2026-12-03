@@ -136,6 +136,7 @@ td.b{font-weight:700}
 .fitem b{font-weight:600}.fitem span{color:var(--mute)}
 #cenTbl table{border-collapse:collapse;font-size:13px;margin:6px 0}#cenTbl td,#cenTbl th{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;position:static}
 #cenTbl input{font:inherit;width:110px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.pfc{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border:1px solid var(--line);background:var(--card);color:inherit;border-radius:10px;padding:6px 12px;font:inherit;cursor:pointer;opacity:.6}.pfc b{font-size:13.5px}.pfc small{font-size:11.5px;color:var(--mute)}.pfc.on{opacity:1;border-color:#c8102e;box-shadow:inset 0 0 0 1px #c8102e}
 .messel{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 24px 0}.messel:empty{display:none}.messel>span{font-size:12.5px;color:var(--mute);font-weight:600;margin-right:2px}
 .messel button{border:1px solid var(--line);background:var(--card);color:inherit;border-radius:999px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}.messel button.on{background:#c8102e;border-color:#c8102e;color:#fff;font-weight:600}.messel small{color:var(--mute);font-size:12px}
 .lgrp{border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-top:14px;background:var(--card)}
@@ -300,6 +301,7 @@ nav.tabs button.on svg{color:#ff5a68}
   <button data-v="ocu"><svg viewBox="0 0 24 24"><path d="M3 21V8l9-5 9 5v13"/><path d="M7 21v-8h10v8"/><path d="M7 17h10"/></svg><span>Ocupación bodega</span></button>
   <button data-v="d1"><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg><span>Cobertura D+1</span></button>
   <button data-v="d3"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 15h2M12 15h2M16 15h1"/></svg><span>Cobertura D+3</span></button>
+  <button data-v="prev"><svg viewBox="0 0 24 24"><path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1z"/><rect x="5" y="6" width="14" height="15" rx="2"/><path d="M9 11h6M9 15h4"/></svg><span>Preventa por fecha</span></button>
   <button data-v="canal"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Entregado por canal</span></button>
   <button data-v="t1"><svg viewBox="0 0 24 24"><rect x="2" y="7" width="12" height="9" rx="1"/><path d="M14 10h4l3 3v3h-7"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg><span>Tránsitos T1</span></button>
   <button data-v="mkt"><svg viewBox="0 0 24 24"><path d="M3 9h18l-1.5 11h-15z"/><path d="M8 9V6a4 4 0 0 1 8 0v3"/></svg><span>PT adicional · MKT</span></button>
@@ -363,8 +365,8 @@ nav.tabs button.on svg{color:#ff5a68}
 <div id="toast"></div>
 <div id="tip"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="centros.js?v=20261201c"></script>
-<script src="engine.js?v=20261201c"></script>
+<script src="centros.js?v=20261203p"></script>
+<script src="engine.js?v=20261203p"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, doc, getDoc, setDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -485,10 +487,10 @@ function renderData(){
 
 /* ---------- Vistas ---------- */
 let VIEW='inicio',copyData={h:[],r:[]};
-try{const h=location.hash.slice(1);if(['inicio','ocu','d1','d3','canal','t1','mkt','tso','rot','sku','data'].includes(h))VIEW=h}catch(e){}
+try{const h=location.hash.slice(1);if(['inicio','ocu','d1','d3','prev','canal','t1','mkt','tso','rot','sku','data'].includes(h))VIEW=h}catch(e){}
 // Enlace de una sola vista: index.html?centro=AV19&vista=canal (oculta las demás pestañas)
-let SOLO=null;try{const v=(new URLSearchParams(location.search).get('vista')||'').toLowerCase();if(['inicio','ocu','d1','d3','canal','t1','mkt','tso','rot','sku','data'].includes(v)&&document.body.dataset.modo!=='cargar'){SOLO=v;VIEW=v}}catch(e){}
-if(SOLO){document.getElementById('tabs').style.display='none';const t={inicio:'Resumen del día',ocu:'Ocupación bodega',d1:'Cobertura D+1',d3:'Cobertura D+3',canal:'Volumen entregado por canal',t1:'Tránsitos T1',mkt:'PT adicional · MKT',tso:'TSO',rot:'Rotación por SKU',sku:'Detalle por SKU',data:'Tabla completa'}[SOLO];
+let SOLO=null;try{const v=(new URLSearchParams(location.search).get('vista')||'').toLowerCase();if(['inicio','ocu','d1','d3','prev','canal','t1','mkt','tso','rot','sku','data'].includes(v)&&document.body.dataset.modo!=='cargar'){SOLO=v;VIEW=v}}catch(e){}
+if(SOLO){document.getElementById('tabs').style.display='none';const t={inicio:'Resumen del día',ocu:'Ocupación bodega',d1:'Cobertura D+1',d3:'Cobertura D+3',prev:'Preventa por fecha',canal:'Volumen entregado por canal',t1:'Tránsitos T1',mkt:'PT adicional · MKT',tso:'TSO',rot:'Rotación por SKU',sku:'Detalle por SKU',data:'Tabla completa'}[SOLO];
   setTimeout(()=>{try{$('h1').textContent=CEN.nombre+' · '+CENTRO;document.title=t+' · '+CEN.nombre;$('cen').querySelectorAll('a').forEach(a=>{a.href=a.href.split('?')[0]+'?centro='+a.href.split('centro=')[1].split('&')[0].split('#')[0]+'&vista='+SOLO})}catch(e){}},0)}
 const N=v=>+v||0, dv=(a,b)=>b?a/b:0;
 const f0=new Intl.NumberFormat('es-CO',{maximumFractionDigits:0}),f1=new Intl.NumberFormat('es-CO',{minimumFractionDigits:1,maximumFractionDigits:1});
@@ -745,7 +747,7 @@ let NOMBRES=null,nombresPidiendo=false;
 async function cargarNombres(){
   if(NOMBRES||nombresPidiendo||!FB)return;nombresPidiendo=true;
   try{const col=CENTROS[Object.keys(CENTROS)[0]].col,m=await getDoc(doc(FB,col,'cmeta'));
-    if(m.exists()){const b=m.data(),ps=await Promise.all(Array.from({length:b.chunks},(_,i)=>getDoc(doc(FB,col,'cm'+i))));const map={};ps.forEach(p=>{if(p.exists())Object.assign(map,JSON.parse(p.data().data))});NOMBRES=map;if(VIEW==='sku')render()}}
+    if(m.exists()){const b=m.data(),ps=await Promise.all(Array.from({length:b.chunks},(_,i)=>getDoc(doc(FB,col,'cm'+i))));const map={};ps.forEach(p=>{if(p.exists())Object.assign(map,JSON.parse(p.data().data))});NOMBRES=map;if(VIEW==='sku'||VIEW==='prev')render()}}
   catch(e){}finally{nombresPidiendo=false}
 }
 let PREV_MODO='d1';try{PREV_MODO=localStorage.getItem('cov_prev')||'d1'}catch(e){}
@@ -923,7 +925,7 @@ async function cargarCitas(){CITAS=null;if(!FB)return;try{const d=await getDoc(d
 const hoyISO=(o=0)=>{const d=new Date();d.setDate(d.getDate()+o);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const DSEM=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 function citaTxt(c){if(!c)return '<span class="cita no">Sin cita</span>';const d=new Date(c[0]+'T12:00:00'),cl=c[0]===hoyISO()?'hoy':c[0]===hoyISO(1)?'man':'',et=c[0]===hoyISO()?'Hoy':c[0]===hoyISO(1)?'Mañana':DSEM[d.getDay()]+' '+c[0].slice(8,10)+'/'+c[0].slice(5,7);return `<span class="cita ${cl}" title="Nro. de asignación ${esc(c[3]||'—')}${c[4]?' · '+esc(c[4]):''}">${et} · ${esc(c[1])}</span>`}
-async function cargarT1(){await cargarCitas();await cargarMkt();T1=null;if(!FB)return;try{const d=await getDoc(doc(FB,COL,'t1'));if(d.exists()){const b=d.data();T1={cargado:b.cargado,data:JSON.parse(b.data)}}}catch(e){}}
+async function cargarT1(){await cargarCitas();await cargarMkt();await cargarPrevF();T1=null;if(!FB)return;try{const d=await getDoc(doc(FB,COL,'t1'));if(d.exists()){const b=d.data();T1={cargado:b.cargado,data:JSON.parse(b.data)}}}catch(e){}}
 function renderT1(){
   $('kpis').innerHTML='';
   if(!T1||!T1.data||!T1.data.length){$('charts').innerHTML='<div class="card full empty" style="grid-column:1/-1">No hay tránsitos T1 cargados para este centro. Súbelos desde el cargador con el listado de tránsitos intercompañías de SAP.</div>';$('foot').textContent='';return}
@@ -1006,16 +1008,67 @@ function renderMkt(){
   copyData={h:['Material','Descripción','Categoría','UM','Bodega libre','Calidad','Bloqueo','Calle','Total en CD','Tránsito'],r:L.map(x=>[x.m,x.d,x.cat,x.u,x.lib,x.cal,x.blo,x.calle,x.cd,x.tr])};
   $('foot').textContent=`Materiales del ZEXI (${MKT.cargado||''}) que no están en el maestro de PT. Cantidades en la unidad base de SAP (UMB); no tienen FC, ABC ni cobertura.`;
 }
+/* ---------- Preventa por fecha de entrega ---------- */
+let PREVF=null,PF_SEL=null; // PREVF={cargado,fechas:[{f,tat,ka,otro,cli,docs}],por:{fecha:{sku:[tat,ka,otro]}}}
+async function cargarPrevF(){PREVF=null;PF_SEL=null;if(!FB)return;try{const d=await getDoc(doc(FB,COL,'preventa'));if(d.exists()){const b=d.data();PREVF=Object.assign({cargado:b.cargado},JSON.parse(b.data))}}catch(e){}}
+const DSEMF=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+function fLab(f){const d=new Date(f+'T12:00:00');return DSEMF[d.getDay()]+' '+f.slice(8,10)+'/'+f.slice(5,7)}
+function fRel(f){const base=String(D&&D.generado||'').slice(0,10)||hoyISO(),a=new Date(base+'T12:00:00'),b=new Date(f+'T12:00:00'),n=Math.round((b-a)/864e5);return n===0?'hoy':n===1?'mañana · D+1':n>1?'D+'+n:'pasado'}
+function renderPrev(){
+  if(!PREVF||!PREVF.fechas||!PREVF.fechas.length){$('kpis').innerHTML='';$('charts').innerHTML='<div class="card full empty" style="grid-column:1/-1">Todavía no hay preventa por fecha para este centro. Aparece al publicar con el archivo de preventa (surtido) en formato CSV.</div>';$('foot').textContent='';return}
+  const base=String(D&&D.generado||'').slice(0,10)||hoyISO(),todas=PREVF.fechas.map(x=>x.f),fut=todas.filter(f=>f>base);
+  if(!PF_SEL)PF_SEL=new Set(fut.length?fut:todas);
+  const sel=todas.filter(f=>PF_SEL.has(f));
+  // SKUs (respetan los filtros de marca, línea y búsqueda de la barra)
+  const R=filtered(),RM={};R.forEach(r=>RM[String(r.Material)]=r);
+  const L=[];const skus=new Set();sel.forEach(f=>Object.keys(PREVF.por[f]||{}).forEach(k=>skus.add(k)));
+  skus.forEach(k=>{const r=RM[k];if(!r)return;const v=sel.map(f=>{const a=(PREVF.por[f]||{})[k];return a?a[0]+a[1]+(a[2]||0):0}),tat=sel.reduce((a,f)=>a+(((PREVF.por[f]||{})[k]||[0])[0]),0),ka=sel.reduce((a,f)=>a+(((PREVF.por[f]||{})[k]||[0,0])[1]),0),tot=v.reduce((a,b)=>a+b,0);
+    const bod=N(r['Inv. Piso']),tr=N(r['Inv. Transito'])+N(r['TMS']);let acc=0,iB=-1,iT=-1;v.forEach((x,i)=>{acc+=x;if(iB<0&&acc>bod+0.05)iB=i;if(iT<0&&acc>bod+tr+0.05)iT=i});
+    const est=iT>=0?2:iB>=0?1:0;L.push({m:k,d:r.Descripcion,marca:r.Marca||'—',v,tat,ka,tot,bod,tr,sal:bod+tr-tot,iB,iT,est})});
+  L.sort((a,b)=>b.est-a.est||(a.est?a.sal-b.sal:b.tot-a.tot));
+  const tot=L.reduce((a,x)=>a+x.tot,0),tat=L.reduce((a,x)=>a+x.tat,0),ka=L.reduce((a,x)=>a+x.ka,0),FS=PREVF.fechas.filter(x=>PF_SEL.has(x.f));
+  const nR=L.filter(x=>x.est===2),nA=L.filter(x=>x.est===1),falta=nR.reduce((a,x)=>a-Math.min(0,x.sal),0);
+  const fc=R.reduce((a,r)=>a+N(r['FC Dia']),0);
+  $('kpis').innerHTML=[
+    ['Preventa',f0.format(tot)+' HL','',`${sel.length} fecha${sel.length===1?'':'s'} · ${sel.length?fLab(sel[0])+(sel.length>1?' a '+fLab(sel[sel.length-1]):''):''}`],
+    ['TAT · KA',`${f0.format(dv(tat,tot)*100)} % · ${f0.format(dv(ka,tot)*100)} %`,'',`${f0.format(tat)} HL TAT · ${f0.format(ka)} HL KA`],
+    ['Pedidos',f0.format(FS.reduce((a,x)=>a+x.docs,0)),'',`${f0.format(FS.reduce((a,x)=>a+x.cli,0))} clientes-entrega en las fechas elegidas`],
+    ['No alcanza ni con tránsito',nR.length,nR.length?'r':'g',nR.length?`Faltan ${f0.format(falta)} HL para cumplir la preventa`:'La bodega y el tránsito cubren todo'],
+    ['Necesita el tránsito',nA.length,nA.length?'a':'',`SKUs que no alcanzan solo con bodega`]
+  ].map(([l,v,c,s])=>`<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
+  const mxF=Math.max(1,...PREVF.fechas.map(x=>x.tat+x.ka+(x.otro||0)));
+  const chips=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 10px">${PREVF.fechas.map(x=>`<button class="pfc${PF_SEL.has(x.f)?' on':''}" data-pf="${x.f}" title="${x.cli} clientes · ${x.docs} pedidos"><b>${fLab(x.f)}</b><small>${fRel(x.f)} · ${f0.format(x.tat+x.ka+(x.otro||0))} HL</small></button>`).join('')}<button class="pfc" data-pf="*"><b>${PF_SEL.size===todas.length?'Solo futuras':'Todas'}</b><small>fechas</small></button></div>`;
+  const marcas={};L.forEach(x=>{marcas[x.marca]=(marcas[x.marca]||0)+x.tot});const ml=Object.entries(marcas).sort((a,b)=>b[1]-a[1]).slice(0,10),mxM=Math.max(1,...ml.map(x=>x[1]));
+  // clientes (todas las fechas del archivo)
+  let cliH='';if(CLIENTES){const ag={};L.forEach(x=>(CLIENTES[x.m]||[]).forEach(c=>{const k=String(c[0]),o=ag[k]||(ag[k]={hl:0,tp:c[3],n:c[4]||(NOMBRES&&NOMBRES[k])||''});o.hl+=c[1];if(!o.n&&NOMBRES)o.n=NOMBRES[k]||''}));
+    const cl=Object.entries(ag).sort((a,b)=>b[1].hl-a[1].hl).slice(0,10),mxC=Math.max(1,...cl.map(x=>x[1].hl));if(!NOMBRES&&cl.some(x=>!x[1].n))cargarNombres();
+    cliH=`<div class="card viz"><h4>Los 10 clientes que más piden</h4><div class="cs">HL de todas las fechas del archivo de preventa.</div><div class="hb">${cl.map(([k,o])=>`<div class="lab" style="cursor:default" title="${esc(k)}">${esc(o.n||k)}</div><div class="trk" style="width:${o.hl/mxC*100}%"><span style="flex:1;background:${o.tp==='ZCP6'?'var(--ka)':'var(--tat)'}" data-tip="${esc(o.n||k)}<br>${f1.format(o.hl)} HL · ${o.tp==='ZCP6'?'KA':'TAT'}"></span></div><div class="val">${f1.format(o.hl)} HL · ${o.tp==='ZCP6'?'KA':'TAT'}</div>`).join('')}</div></div>`}
+  const cell=(x,i)=>{const v=x.v[i];if(!v)return '<td class="p-n">—</td>';const c=x.iT>=0&&i>=x.iT?'p-r':x.iB>=0&&i>=x.iB?'p-a':'';return `<td class="${c}">${f1.format(v)}</td>`};
+  const tag=x=>x.est===2?`<span class="pill p-r">Falta desde ${fLab(sel[x.iT])}</span>`:x.est===1?`<span class="pill p-a">Usa tránsito desde ${fLab(sel[x.iB])}</span>`:'<span class="pill p-g">Alcanza</span>';
+  $('charts').innerHTML=`<div class="card full" style="grid-column:1/-1;padding:14px 16px"><h4 style="margin:0 0 6px">Fechas de entrega</h4><div class="cs" style="margin-bottom:8px">Clic en una fecha para incluirla o quitarla. Por defecto se ven todas las fechas futuras del archivo.</div>${chips}</div>
+   <div class="card viz"><h4>Preventa por fecha de entrega</h4><div class="cs">HL por día, TAT y KA; % contra el FC diario del CD.</div><div class="hb">${PREVF.fechas.map(x=>`<div class="lab" style="cursor:default;${PF_SEL.has(x.f)?'':'opacity:.45'}">${fLab(x.f)}</div><div class="trk" style="width:${(x.tat+x.ka+(x.otro||0))/mxF*100}%;${PF_SEL.has(x.f)?'':'opacity:.45'}"><span style="flex:${x.tat||0.0001};background:var(--tat)" data-tip="${fLab(x.f)}<br>TAT ${f0.format(x.tat)} HL<br>${x.cli} clientes · ${x.docs} pedidos"></span><span style="flex:${x.ka||0.0001};background:var(--ka)" data-tip="${fLab(x.f)}<br>KA ${f0.format(x.ka)} HL"></span></div><div class="val" title="${x.cli} clientes · ${x.docs} pedidos">${f0.format(x.tat+x.ka+(x.otro||0))} HL${fc?` · ${f0.format(dv(x.tat+x.ka+(x.otro||0),fc)*100)} % FC`:''}</div>`).join('')}</div>
+     <div class="cs" style="margin-top:8px"><span class="chip"><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--tat);margin-right:5px"></i>TAT</span><span class="chip"><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--ka);margin-right:5px"></i>KA</span>${fc?`<span class="chip">FC día del CD: ${f0.format(fc)} HL</span>`:''}</div></div>
+   <div class="card viz"><h4>Preventa por marca</h4><div class="cs">HL de las fechas elegidas.</div><div class="hb">${ml.map(([k,v])=>`<div class="lab" style="cursor:default">${esc(k)}</div><div class="trk" style="width:${v/mxM*100}%"><span style="flex:1;background:var(--soc)" data-tip="${esc(k)}<br>${f0.format(v)} HL"></span></div><div class="val">${f0.format(v)} HL · ${f0.format(dv(v,tot)*100)} %</div>`).join('')}</div></div>
+   ${cliH}
+   <div class="card full"><div class="ch">PREVENTA POR SKU Y FECHA · ¿ALCANZA EL INVENTARIO?</div>
+     <div class="cs" style="padding:8px 12px 0">Se va sumando la preventa fecha por fecha contra el inventario libre en bodega; en amarillo, desde cuándo se necesita el tránsito (alm. ${PRE}40 + TMS); en rojo, desde cuándo no alcanza ni con el tránsito.</div>
+     <div class="tscroll" style="max-height:620px"><table class="tt"><thead><tr><th class="t">Material</th><th class="t">Descripción</th>${sel.map(f=>`<th title="${fRel(f)}">${fLab(f)}</th>`).join('')}<th>Total</th><th>Bodega</th><th>Tránsito</th><th>Saldo</th><th class="t">Estado</th></tr></thead><tbody>
+     ${L.map(x=>`<tr><td class="t">${esc(x.m)}</td><td class="t" title="${esc(x.d)}">${esc(x.d)}</td>${sel.map((f,i)=>cell(x,i)).join('')}<td><b>${f1.format(x.tot)}</b></td><td>${f1.format(x.bod)}</td><td>${x.tr?f1.format(x.tr):'—'}</td><td class="${x.sal<0?'p-r':''}">${f1.format(x.sal)}</td><td class="t">${tag(x)}</td></tr>`).join('')}
+     <tr class="tot"><td class="t">Total</td><td class="t">${L.length} SKUs</td>${sel.map((f,i)=>`<td>${f0.format(L.reduce((a,x)=>a+x.v[i],0))}</td>`).join('')}<td>${f0.format(tot)}</td><td>${f0.format(L.reduce((a,x)=>a+x.bod,0))}</td><td>${f0.format(L.reduce((a,x)=>a+x.tr,0))}</td><td></td><td></td></tr></tbody></table></div></div>`;
+  document.querySelectorAll('[data-pf]').forEach(b=>b.onclick=()=>{const f=b.dataset.pf;if(f==='*'){PF_SEL=PF_SEL.size===todas.length?new Set(fut.length?fut:todas):new Set(todas)}else{if(PF_SEL.has(f)){if(PF_SEL.size>1)PF_SEL.delete(f)}else PF_SEL.add(f)}renderPrev()});
+  copyData={h:['Material','Descripción',...sel,'Total','Bodega','Tránsito','Saldo','Estado'],r:L.map(x=>[x.m,x.d,...x.v.map(v=>Math.round(v*100)/100),Math.round(x.tot*100)/100,Math.round(x.bod*100)/100,Math.round(x.tr*100)/100,Math.round(x.sal*100)/100,x.est===2?'Falta desde '+sel[x.iT]:x.est===1?'Usa tránsito desde '+sel[x.iB]:'Alcanza'])};
+  $('foot').textContent=`Preventa cargada ${PREVF.cargado||''}. HL de preventa por fecha de entrega del archivo de surtido (ZCP1 = TAT, ZCP6 = KA). Bodega = inventario libre en alm. ${PRE}01; tránsito = alm. ${PRE}40 + TMS.`;
+}
 function layout(){try{if(VIEW!=='canal')$('mesSel').innerHTML=''}catch(e){}
   const sku=VIEW==='sku';
   document.querySelector('.bar').style.display=(sku||VIEW==='inicio'||VIEW==='mkt')?'none':'';
-  document.querySelector('.wrap').style.display=(sku||VIEW==='ocu'||VIEW==='tso'||VIEW==='inicio'||VIEW==='t1'||VIEW==='mkt')?'none':'';
+  document.querySelector('.wrap').style.display=(sku||VIEW==='ocu'||VIEW==='tso'||VIEW==='inicio'||VIEW==='t1'||VIEW==='mkt'||VIEW==='prev')?'none':'';
   $('bCols').style.display=VIEW==='data'?'':'none';
   $('ficha').style.display=sku?'block':'none';
-  if(VIEW!=='rot'&&VIEW!=='ocu'&&VIEW!=='tso'&&VIEW!=='inicio'&&VIEW!=='t1'&&VIEW!=='mkt')$('charts').innerHTML='';
+  if(VIEW!=='rot'&&VIEW!=='ocu'&&VIEW!=='tso'&&VIEW!=='inicio'&&VIEW!=='t1'&&VIEW!=='mkt'&&VIEW!=='prev')$('charts').innerHTML='';
 }
-const VIEWINFO={"mkt":["PT adicional · MKT","Productos del ZEXI que no están en el maestro (marketplace: licores, hidratantes, snacks…). Solo unidades, sin FC ni cobertura."],"t1":["Tránsitos T1","Producto que viene en tractomulas desde las plantas, convertido a HL."],"inicio":["Resumen del día","Lo más importante del CD en un vistazo: ocupación, riesgos, inventario quieto y llegadas."],"ocu": ["Ocupación de bodega", "Cuánto espacio ocupa el producto terminado frente a la capacidad del CD."], "d1": ["Cobertura D+1", "Días de inventario en bodega y tránsitos, descontando la preventa de mañana."], "d3": ["Cobertura D+3", "Cobertura en bloques de tres días frente a la preventa de la semana."], "canal": ["Volumen entregado por canal", "Entregas del mes por KA, TAT y Socios frente al forecast acumulado."], "tso": ["TSO · Stock out teórico", "Hectolitros que faltan en piso para cubrir el forecast del día."], "rot": ["Rotación por SKU", "Qué producto se mueve, cuánto y qué se está quedando quieto en bodega."], "sku": ["Detalle por SKU", "La ficha completa de un producto: inventario, balance, canales y clientes."], "data": ["Tabla completa", "Todas las columnas de la pestaña Data, con filtros y orden."]};
-function render(){ if(!D)return; try{const vi=VIEWINFO[VIEW]||['',''];$('vt').textContent=vi[0];$('vd').textContent=vi[1];const m=$('mainEl');m.classList.remove('anim');void m.offsetWidth;m.classList.add('anim')}catch(e){} layout(); VIEW==='data'?renderData():VIEW==='sku'?renderSku():VIEW==='t1'?renderT1():VIEW==='mkt'?renderMkt():VIEW==='inicio'?renderInicio():VIEW==='ocu'?renderOcu():VIEW==='tso'?renderTSO():renderView(); }
+const VIEWINFO={"prev":["Preventa por fecha","Lo que piden los clientes para cada fecha de entrega (TAT y KA), y si el inventario de bodega y el tránsito alcanzan."],"mkt":["PT adicional · MKT","Productos del ZEXI que no están en el maestro (marketplace: licores, hidratantes, snacks…). Solo unidades, sin FC ni cobertura."],"t1":["Tránsitos T1","Producto que viene en tractomulas desde las plantas, convertido a HL."],"inicio":["Resumen del día","Lo más importante del CD en un vistazo: ocupación, riesgos, inventario quieto y llegadas."],"ocu": ["Ocupación de bodega", "Cuánto espacio ocupa el producto terminado frente a la capacidad del CD."], "d1": ["Cobertura D+1", "Días de inventario en bodega y tránsitos, descontando la preventa de mañana."], "d3": ["Cobertura D+3", "Cobertura en bloques de tres días frente a la preventa de la semana."], "canal": ["Volumen entregado por canal", "Entregas del mes por KA, TAT y Socios frente al forecast acumulado."], "tso": ["TSO · Stock out teórico", "Hectolitros que faltan en piso para cubrir el forecast del día."], "rot": ["Rotación por SKU", "Qué producto se mueve, cuánto y qué se está quedando quieto en bodega."], "sku": ["Detalle por SKU", "La ficha completa de un producto: inventario, balance, canales y clientes."], "data": ["Tabla completa", "Todas las columnas de la pestaña Data, con filtros y orden."]};
+function render(){ if(!D)return; try{const vi=VIEWINFO[VIEW]||['',''];$('vt').textContent=vi[0];$('vd').textContent=vi[1];const m=$('mainEl');m.classList.remove('anim');void m.offsetWidth;m.classList.add('anim')}catch(e){} layout(); VIEW==='data'?renderData():VIEW==='sku'?renderSku():VIEW==='t1'?renderT1():VIEW==='mkt'?renderMkt():VIEW==='prev'?renderPrev():VIEW==='inicio'?renderInicio():VIEW==='ocu'?renderOcu():VIEW==='tso'?renderTSO():renderView(); }
 document.querySelectorAll('#tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.v===VIEW);b.onclick=()=>{VIEW=b.dataset.v;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));try{history.replaceState(null,'','#'+VIEW)}catch(e){};render()}});
 ['q','fMarca','fLines','fTipo','fEstado','fMov'].forEach(id=>$(id).addEventListener('input',render));
 $('bCols').onclick=()=>{const c=$('cols');c.style.display=c.style.display==='block'?'none':'block'};
@@ -1097,7 +1150,7 @@ function renderCitEst(){const el=$('stCit');if(!el)return;const cs=CODS.filter(c
 async function cargarCitEst(){if(!FB)return;for(const c of CODS){try{const d=await getDoc(doc(FB,CENTROS[c].col,'citas'));if(d.exists()){const b=d.data(),L=JSON.parse(b.data);CIT_EST[c]={act:b.actualizado||'',dias:[...new Set(L.map(x=>x[0]))].sort()}}}catch(e){}}renderCitEst()}
 async function addFiles(list){
   if(typeof XLSX==='undefined'||typeof Engine==='undefined'){msg('No cargó el lector de Excel; recarga la página',true);return}
-  if(Engine.VERSION!=='20261201c'){msg('Tu navegador está usando una versión vieja del motor de cálculo. Recarga la página con Ctrl+F5 y vuelve a subir los archivos.',true);return}
+  if(Engine.VERSION!=='20261203p'){msg('Tu navegador está usando una versión vieja del motor de cálculo. Recarga la página con Ctrl+F5 y vuelve a subir los archivos.',true);return}
   extras.length=0;
   for(const f of list){
     msg('Leyendo '+f.name+'…');
@@ -1177,7 +1230,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261201h';
+const APP_BUILD='20261203p';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
@@ -1203,12 +1256,14 @@ async function preview(){
     r.generado=gen;const inp=document.querySelector(`#cenTbl input[data-cap="${c}"]`);r.capacidad=N(inp&&inp.value)||CENTROS[c].cap||null;
     if(files.t1){const MM={};MASTER.forEach(m=>MM[String(m.Material)]=m);r.t1=files.t1.data.filter(x=>x.ce===c).map(x=>{const m=MM[x.mat],q=m?(+m.conte||0):0;return [x.mat,x.fecha,x.cant,Math.round(x.cant*q/1e3)/100,x.origen,x.placa,x.entrega]})}
     r.mkt=mktDe(files.zexi.data,c);
+    {const pc=files.prev.data[c];if(pc&&pc.fechas&&pc.por)r.prevf={fechas:pc.fechas,por:pc.por}}
     out[c]=r;
   }
   pending=Object.keys(out).length?out:null;renderCen();
   if(!pending){$('bPub').disabled=true;msg('El ZEXI no trae inventario de ningún centro configurado.',true);return}
   if(pending[CENTRO]&&pending[CENTRO].t1)T1={cargado:'vista previa',data:pending[CENTRO].t1};
   if(pending[CENTRO]&&pending[CENTRO].mkt)MKT={cargado:'vista previa',data:pending[CENTRO].mkt};
+  PREVF=pending[CENTRO]&&pending[CENTRO].prevf?Object.assign({cargado:'vista previa'},pending[CENTRO].prevf):PREVF;PF_SEL=null;
   if(pending[CENTRO]){CLIENTES=conNombres(pending[CENTRO].clientes)||null;setData(pending[CENTRO],'vista previa sin publicar');$('stale').innerHTML='<span class="badge">Vista previa</span>'}
   msg(`Listo para publicar: ${Object.keys(pending).map(nomC).join(' y ')}. Estás viendo ${nomC(CENTRO)}; revisa y publica.`+(solo?' (Preventa en formato del Excel: solo se publica este centro.)':'')+(slViejo.length?` Ojo: el SL cargado en ${slViejo.join(' y ')} es el de ${nomMes(Object.values(ARCH_PREV)[0].mes).toLowerCase()} (igual al cierre guardado), así que este mes arranca con entregado en 0 hasta que subas el SL del mes nuevo.`:''));
   $('bPub').disabled=!(FB&&puedeEditar());
@@ -1254,6 +1309,7 @@ $('bPub').onclick=async()=>{
       if(files.sl2&&files.sl2.data.canal&&files.sl2.data.canal[c])batch.set(doc(FB,col,'sl2'),{cargado:P.generado,data:JSON.stringify(files.sl2.data.canal[c])});
       if(P.t1)batch.set(doc(FB,col,'t1'),{cargado:P.generado,data:JSON.stringify(P.t1)});
       if(P.mkt)batch.set(doc(FB,col,'mkt'),{cargado:P.generado,data:JSON.stringify(P.mkt)});
+      if(P.prevf)batch.set(doc(FB,col,'preventa'),{cargado:P.generado,data:JSON.stringify(P.prevf)});
       if(files.fc&&files.fc.data.fc[c])batch.set(doc(FB,col,'fc'),{mes:files.fc.data.mes||null,cargado:P.generado,data:JSON.stringify(files.fc.data.fc[c])});
       try{const g=String(P.generado);let y=+g.slice(0,4),m=+g.slice(5,7),dHoy=+g.slice(8,10);if(P.cierre){if(P.cierre>m)y--;m=P.cierre}
         const mk=y+'-'+String(m).padStart(2,'0'),cols=P.columns,ix=ACOLS.map(c=>cols.indexOf(c)),ie=cols.indexOf('Volumen Entregado'),ifc=cols.indexOf('FC TOTAL CD');
