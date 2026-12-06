@@ -365,8 +365,8 @@ nav.tabs button.on svg{color:#ff5a68}
 <div id="toast"></div>
 <div id="tip"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="centros.js?v=20261203p"></script>
-<script src="engine.js?v=20261203p"></script>
+<script src="centros.js?v=20261206d"></script>
+<script src="engine.js?v=20261206d"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, doc, getDoc, setDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -1044,7 +1044,14 @@ function renderPrev(){
   const canBtns=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 2px"><span style="font-size:12.5px;color:var(--mute);font-weight:600;margin-right:2px">Canal</span>${[['','Todos'],['tat','TAT'],['ka','KA']].map(([k,l])=>`<button class="pfc${PF_CAN===k?' on':''}" data-pcan="${k}" style="flex-direction:row;align-items:center;gap:8px;padding:6px 14px">${k?`<i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${k==='tat'?'#eb6834':'#2a78d6'}"></i>`:''}<b>${l}</b><small>${f0.format(FL.filter(x=>PF_SEL.has(x.f)).reduce((a,x)=>a+(k==='tat'?x.tat:k==='ka'?x.ka:x.tat+x.ka+(x.otro||0)),0))} HL</small></button>`).join('')}</div>`;
   const marcas={};L.forEach(x=>{marcas[x.marca]=(marcas[x.marca]||0)+x.tot});const ml=Object.entries(marcas).sort((a,b)=>b[1]-a[1]).slice(0,10),mxM=Math.max(1,...ml.map(x=>x[1]));
   // clientes (todas las fechas del archivo)
-  let cliH='';if(CLIENTES){const ag={};L.forEach(x=>(CLIENTES[x.m]||[]).forEach(c=>{if(PF_CAN==='tat'&&c[3]!=='ZCP1'||PF_CAN==='ka'&&c[3]!=='ZCP6')return;const k=String(c[0]),o=ag[k]||(ag[k]={hl:0,tp:c[3],n:c[4]||(NOMBRES&&NOMBRES[k])||''});o.hl+=c[1];if(!o.n&&NOMBRES)o.n=NOMBRES[k]||''}));
+  let cliH='';
+  if(PREVF.det&&PREVF.det.length){const ag={},fsel=new Set(PREVF.fechas.map((x,i)=>PF_SEL.has(x.f)?i:-1).filter(i=>i>=0)),nmC={};
+    if(CLIENTES)for(const k in CLIENTES)CLIENTES[k].forEach(c=>{if(c[4])nmC[String(c[0])]=c[4]});
+    PREVF.det.forEach(([fi,cli,sku,ti,hl])=>{if(!fsel.has(fi)||!RM[sku])return;if(PF_CAN==='tat'&&ti!==0||PF_CAN==='ka'&&ti!==1)return;const o=ag[cli]||(ag[cli]={hl:0,tat:0,ka:0,ped:0});o.hl+=hl;if(ti===0)o.tat+=hl;else if(ti===1)o.ka+=hl});
+    const cl=Object.entries(ag).sort((a,b)=>b[1].hl-a[1].hl).slice(0,10),mxC=Math.max(1,...cl.map(x=>x[1].hl)),nm=k=>nmC[k]||(NOMBRES&&NOMBRES[k])||'';
+    if(!NOMBRES&&cl.some(([k])=>!nm(k)))cargarNombres();
+    cliH=`<div class="card viz"><h4>Los 10 clientes${CANL?' '+CANL:''} que más piden</h4><div class="cs">HL de las fechas elegidas${sel.length===1?' ('+fLab(sel[0])+')':''}.</div><div class="hb">${cl.length?cl.map(([k,o])=>`<div class="lab" style="cursor:default" title="${esc(k)}">${esc(nm(k)||k)}</div><div class="trk" style="width:${o.hl/mxC*100}%"><span style="flex:${o.tat||0.0001};background:var(--tat)" data-tip="${esc(nm(k)||k)}<br>TAT ${f1.format(o.tat)} HL"></span><span style="flex:${o.ka||0.0001};background:var(--ka)" data-tip="${esc(nm(k)||k)}<br>KA ${f1.format(o.ka)} HL"></span></div><div class="val">${f1.format(o.hl)} HL · ${o.ka>o.tat?'KA':'TAT'}</div>`).join(''):'<div class="cs">Sin pedidos para este filtro.</div>'}</div></div>`}
+  else if(CLIENTES){const ag={};L.forEach(x=>(CLIENTES[x.m]||[]).forEach(c=>{if(PF_CAN==='tat'&&c[3]!=='ZCP1'||PF_CAN==='ka'&&c[3]!=='ZCP6')return;const k=String(c[0]),o=ag[k]||(ag[k]={hl:0,tp:c[3],n:c[4]||(NOMBRES&&NOMBRES[k])||''});o.hl+=c[1];if(!o.n&&NOMBRES)o.n=NOMBRES[k]||''}));
     const cl=Object.entries(ag).sort((a,b)=>b[1].hl-a[1].hl).slice(0,10),mxC=Math.max(1,...cl.map(x=>x[1].hl));if(!NOMBRES&&cl.some(x=>!x[1].n))cargarNombres();
     cliH=`<div class="card viz"><h4>Los 10 clientes${CANL?' '+CANL:''} que más piden</h4><div class="cs">HL de todas las fechas del archivo de preventa.</div><div class="hb">${cl.map(([k,o])=>`<div class="lab" style="cursor:default" title="${esc(k)}">${esc(o.n||k)}</div><div class="trk" style="width:${o.hl/mxC*100}%"><span style="flex:1;background:${o.tp==='ZCP6'?'var(--ka)':'var(--tat)'}" data-tip="${esc(o.n||k)}<br>${f1.format(o.hl)} HL · ${o.tp==='ZCP6'?'KA':'TAT'}"></span></div><div class="val">${f1.format(o.hl)} HL · ${o.tp==='ZCP6'?'KA':'TAT'}</div>`).join('')}</div></div>`}
   const cell=(x,i)=>{const v=x.v[i];if(!v)return '<td class="p-n">—</td>';const c=x.iT>=0&&i>=x.iT?'p-r':x.iB>=0&&i>=x.iB?'p-a':'';return `<td class="${c}">${f1.format(v)}</td>`};
@@ -1155,7 +1162,7 @@ function renderCitEst(){const el=$('stCit');if(!el)return;const cs=CODS.filter(c
 async function cargarCitEst(){if(!FB)return;for(const c of CODS){try{const d=await getDoc(doc(FB,CENTROS[c].col,'citas'));if(d.exists()){const b=d.data(),L=JSON.parse(b.data);CIT_EST[c]={act:b.actualizado||'',dias:[...new Set(L.map(x=>x[0]))].sort()}}}catch(e){}}renderCitEst()}
 async function addFiles(list){
   if(typeof XLSX==='undefined'||typeof Engine==='undefined'){msg('No cargó el lector de Excel; recarga la página',true);return}
-  if(Engine.VERSION!=='20261203p'){msg('Tu navegador está usando una versión vieja del motor de cálculo. Recarga la página con Ctrl+F5 y vuelve a subir los archivos.',true);return}
+  if(Engine.VERSION!=='20261206d'){msg('Tu navegador está usando una versión vieja del motor de cálculo. Recarga la página con Ctrl+F5 y vuelve a subir los archivos.',true);return}
   extras.length=0;
   for(const f of list){
     msg('Leyendo '+f.name+'…');
@@ -1235,7 +1242,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261203k';
+const APP_BUILD='20261206d';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
@@ -1261,7 +1268,7 @@ async function preview(){
     r.generado=gen;const inp=document.querySelector(`#cenTbl input[data-cap="${c}"]`);r.capacidad=N(inp&&inp.value)||CENTROS[c].cap||null;
     if(files.t1){const MM={};MASTER.forEach(m=>MM[String(m.Material)]=m);r.t1=files.t1.data.filter(x=>x.ce===c).map(x=>{const m=MM[x.mat],q=m?(+m.conte||0):0;return [x.mat,x.fecha,x.cant,Math.round(x.cant*q/1e3)/100,x.origen,x.placa,x.entrega]})}
     r.mkt=mktDe(files.zexi.data,c);
-    {const pc=files.prev.data[c];if(pc&&pc.fechas&&pc.por)r.prevf={fechas:pc.fechas,por:pc.por}}
+    {const pc=files.prev.data[c];if(pc&&pc.fechas&&pc.por){const fi={};pc.fechas.forEach((x,i)=>fi[x.f]=i);r.prevf={fechas:pc.fechas,por:pc.por,det:(pc.det||[]).filter(d=>d[0] in fi).map(d=>[fi[d[0]],d[1],d[2],d[3],d[4]])}}}
     out[c]=r;
   }
   pending=Object.keys(out).length?out:null;renderCen();

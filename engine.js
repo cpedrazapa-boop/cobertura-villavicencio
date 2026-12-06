@@ -118,8 +118,12 @@
         rs.forEach(x => { if (!x.dia) return; const f = fechaDe(x.dia), m = por[f] || (por[f] = {}), o = m[x.sku] || (m[x.sku] = [0, 0, 0]); const i = x.tp === 'ZCP1' ? 0 : x.tp === 'ZCP6' ? 1 : 2; o[i] += x.hl;
           const T = tf[f] || (tf[f] = { tat: 0, ka: 0, otro: 0, cli: new Set(), docs: new Set() }); T[['tat', 'ka', 'otro'][i]] += x.hl; if (x.cli) T.cli.add(x.cli); if (x.doc != null) T.docs.add(x.doc); });
         for (const f in por) for (const k in por[f]) por[f][k] = por[f][k].map(v => Math.round(v * 1000) / 1000);
+        // Detalle cliente × SKU × fecha × canal (para filtrar los clientes por fecha y canal): [fecha, cliente, sku, 0=TAT 1=KA 2=otro, hl]
+        const dm = {};
+        rs.forEach(x => { if (!x.dia || !x.cli) return; const i = x.tp === 'ZCP1' ? 0 : x.tp === 'ZCP6' ? 1 : 2, k = fechaDe(x.dia) + '|' + x.cli + '|' + x.sku + '|' + i; dm[k] = (dm[k] || 0) + x.hl; });
+        const det = Object.entries(dm).filter(([, v]) => v > 0).map(([k, v]) => { const [f, c, sku, i] = k.split('|'); return [f, c, sku, +i, Math.round(v * 1000) / 1000]; });
         const fechas = Object.keys(tf).sort().map(f => ({ f, tat: Math.round(tf[f].tat * 100) / 100, ka: Math.round(tf[f].ka * 100) / 100, otro: Math.round(tf[f].otro * 100) / 100, cli: tf[f].cli.size, docs: tf[f].docs.size }));
-        out[cd] = { d1, d3, clientes, d1day, dias: [...new Set(rs.map(x => x.dia))].sort((a, b) => dist(a) - dist(b)), fechas, por };
+        out[cd] = { d1, d3, clientes, d1day, dias: [...new Set(rs.map(x => x.dia))].sort((a, b) => dist(a) - dist(b)), fechas, por, det };
       }
       return out;
     }
@@ -369,6 +373,6 @@
     return { name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }) };
   }
 
-  const api = { VERSION: '20261203p', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
+  const api = { VERSION: '20261206d', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);
