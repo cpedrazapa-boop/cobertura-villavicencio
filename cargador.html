@@ -345,6 +345,7 @@ nav.tabs button.on svg{color:#ff5a68}
   <select id="fMarca"><option value="">Todas las marcas</option></select>
   <select id="fLines"><option value="">Todas las líneas</option></select>
   <select id="fTipo"><option value="">Todos los empaques</option></select>
+  <select id="fAbc"><option value="">Todas las clases ABC</option><option value="A">Clase A</option><option value="B">Clase B</option><option value="C">Clase C</option><option value="-">Sin clasificar</option></select>
   <select id="fEstado"><option value="">Todos los estados</option><option>Stock out</option><option>Bajo SS</option><option>OK</option><option>Sin venta</option></select>
   <label class="chk"><input type="checkbox" id="fMov" checked> Solo SKUs con inventario o venta</label>
   <button id="bCols">Columnas</button>
@@ -451,8 +452,8 @@ function buildCols(){
   $('cols').querySelectorAll('input').forEach(i=>i.onchange=()=>{i.checked?vis.add(i.dataset.c):vis.delete(i.dataset.c);try{localStorage.setItem('cov_cols',JSON.stringify([...vis]))}catch(e){};render()});
 }
 function filtered(){
-  const q=$('q').value.toLowerCase().trim(),m=$('fMarca').value,l=$('fLines').value,t=$('fTipo').value,e=$('fEstado').value,mov=$('fMov').checked;
-  return rows.filter(r=>(!m||r.Marca===m)&&(!l||r.Lines===l)&&(!t||r.tipo===t)&&(!e||r.Estado===e)
+  const q=$('q').value.toLowerCase().trim(),m=$('fMarca').value,l=$('fLines').value,t=$('fTipo').value,e=$('fEstado').value,mov=$('fMov').checked,ab=$('fAbc')?$('fAbc').value:'';
+  return rows.filter(r=>(!m||r.Marca===m)&&(!l||r.Lines===l)&&(!t||r.tipo===t)&&(!e||r.Estado===e)&&(!ab||(ab==='-'?!['A','B','C'].includes(r.ABC):r.ABC===ab))
     &&(!mov||(+r['Inv. Final']||0)>0||(+r['FC Dia']||0)>0||(+r['Venta Total']||0)>0)
     &&(!q||(String(r.Material)+' '+r.Descripcion+' '+r.Marca).toLowerCase().includes(q)));
 }
@@ -718,6 +719,7 @@ function miniTable(items,cap){
     items.map(i=>`<tr><td><i style="background:${i.c}"></i>${esc(i.l)}</td><td>${f0.format(i.v)}</td><td>${f1.format(i.v/tot*100)} %</td><td>${isNaN(cap)?"—":f1.format(i.v/cap*100)+" %"}</td><td>${i.n}</td></tr>`).join('')+
     `<tr><td><b>Total</b></td><td><b>${f0.format(tot)}</b></td><td>100 %</td><td><b>${isNaN(cap)?"—":f1.format(tot/cap*100)+" %"}</b></td><td>${items.reduce((a,i)=>a+i.n,0)}</td></tr></table>`;
 }
+let OCU_SORT=['bod',1];
 function renderOcu(){
   const f=filtered(),cap=capacidad(),s=k=>f.reduce((a,r)=>a+N(r[k]),0);
   const piso=s('Inv. Piso'),cal=s('Inv. Calidad'),blq=s('Inv. Bloqueo'),tra=s('Inv. Transito'),calle=s('Inv. Calle');
@@ -740,7 +742,19 @@ function renderOcu(){
   <div class="card viz full"><h4>SKUs que más espacio ocupan</h4><div class="cs">Top 12 por HL en bodega. Clic en el nombre para ver la ficha.</div>
    <div class="hb">${top.map(r=>{const v=enBod(r),c=ABC_COL[r.ABC||'Sin clasificar'];return `<div class="lab" data-sku="${esc(r.Material)}">${esc(r.Material)} · ${esc(r.Descripcion)}</div><div class="trk" style="width:${v/mx*100}%"><span style="flex:1;background:${c}" data-tip="<b>${esc(r.Descripcion)}</b><br>${f0.format(v)} HL en bodega · clase ${esc(r.ABC||'sin clasificar')}<br>${f1.format(v/cap*100)} % de la capacidad"></span></div><div class="val">${f0.format(v)} HL · ${esc(r.ABC||'—')}</div>`}).join('')}</div>
    <div class="legend" style="margin-top:10px">${Object.entries(ABC_COL).map(([k,c])=>`<span><i style="background:${c}"></i>${k==='Sin clasificar'?k:'Clase '+k}</span>`).join('')}</div></div>`;
-  copyData={h:['Grupo','HL en bodega','SKUs'],r:[...tipos.map(i=>[i.l,Math.round(i.v),i.n]),...abc.map(i=>['Clase '+i.l,Math.round(i.v),i.n])]};
+  // Tabla de todos los SKUs con inventario y su clasificación ABC
+  const OC=[['Material','Material','t'],['Descripcion','Descripción','t'],['Marca','Marca','t'],['tipo','Empaque','t'],['ABC','ABC','t'],['piso','Piso'],['cal','Calidad'],['blq','Bloqueo'],['bod','En bodega'],['pct','% capacidad'],['tra','Tránsito'],['calle','Calle'],['fc','FC mes']];
+  const TL=f.map(r=>({r,Material:r.Material,Descripcion:r.Descripcion,Marca:r.Marca||'',tipo:r.tipo||'',ABC:['A','B','C'].includes(r.ABC)?r.ABC:'—',piso:N(r['Inv. Piso']),cal:N(r['Inv. Calidad']),blq:N(r['Inv. Bloqueo']),bod:enBod(r),pct:cap?enBod(r)/cap:0,tra:N(r['Inv. Transito']),calle:N(r['Inv. Calle']),fc:N(r['FC TOTAL CD'])})).filter(x=>x.bod>0||x.tra>0||x.calle>0);
+  const [sk,sd]=OCU_SORT,num=!OC.find(c=>c[0]===sk)[2];TL.sort((a,b)=>num?(b[sk]-a[sk])*sd:String(a[sk]).localeCompare(String(b[sk]),'es',{numeric:true})*sd);
+  const nA={A:0,B:0,C:0,'—':0};{const fa=$('fAbc'),v0=fa.value;fa.value='';try{filtered().filter(r=>enBod(r)>0||N(r['Inv. Transito'])>0||N(r['Inv. Calle'])>0).forEach(r=>nA[['A','B','C'].includes(r.ABC)?r.ABC:'—']++)}finally{fa.value=v0}}
+  $('charts').insertAdjacentHTML('beforeend',`<div class="card full" style="grid-column:1/-1"><div class="ch">TODOS LOS SKUS CON INVENTARIO · CLASIFICACIÓN ABC</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 12px 0"><span style="font-size:12.5px;color:var(--mute);font-weight:600">Clase</span>${[['','Todas'],['A','A'],['B','B'],['C','C'],['-','Sin clasificar']].map(([k,l])=>`<button class="pfc${($('fAbc').value||'')===k?' on':''}" data-oabc="${k}" style="flex-direction:row;align-items:center;gap:7px;padding:5px 12px">${k&&k!=='-'?`<i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${ABC_COL[k]}"></i>`:''}<b>${l}</b>${k===''?'':`<small>${k==='-'?nA['—']:nA[k]} SKUs</small>`}</button>`).join('')}<small style="color:var(--mute);margin-left:auto">${TL.length} SKUs · clic en un encabezado para ordenar</small></div>
+    <div class="tscroll" style="max-height:620px"><table class="tt"><thead><tr>${OC.map(([k,l,t])=>`<th class="${t||''}" data-osort="${k}" style="cursor:pointer;white-space:nowrap">${l}${sk===k?((sd>0)===!t?' ▼':' ▲'):''}</th>`).join('')}</tr></thead><tbody>
+    ${TL.map(x=>`<tr><td class="t"><span data-sku="${esc(x.Material)}" style="cursor:pointer;color:#c8102e;font-weight:600">${esc(x.Material)}</span></td><td class="t" title="${esc(x.Descripcion)}">${esc(x.Descripcion)}</td><td class="t">${esc(x.Marca)}</td><td class="t">${esc(x.tipo)}</td><td class="t"><span class="pill" style="background:${ABC_COL[x.ABC==='—'?'Sin clasificar':x.ABC]};color:#fff;min-width:22px;text-align:center">${x.ABC}</span></td><td>${x.piso?f1.format(x.piso):'—'}</td><td>${x.cal?f1.format(x.cal):'—'}</td><td>${x.blq?f1.format(x.blq):'—'}</td><td><b>${f1.format(x.bod)}</b></td><td>${cap?f1.format(x.pct*100)+' %':'—'}</td><td>${x.tra?f1.format(x.tra):'—'}</td><td>${x.calle?f1.format(x.calle):'—'}</td><td>${x.fc?f0.format(x.fc):'—'}</td></tr>`).join('')}
+    <tr class="tot"><td class="t">Total</td><td class="t">${TL.length} SKUs</td><td></td><td></td><td></td><td>${f0.format(TL.reduce((a,x)=>a+x.piso,0))}</td><td>${f0.format(TL.reduce((a,x)=>a+x.cal,0))}</td><td>${f0.format(TL.reduce((a,x)=>a+x.blq,0))}</td><td>${f0.format(TL.reduce((a,x)=>a+x.bod,0))}</td><td>${cap?f1.format(TL.reduce((a,x)=>a+x.pct,0)*100)+' %':'—'}</td><td>${f0.format(TL.reduce((a,x)=>a+x.tra,0))}</td><td>${f0.format(TL.reduce((a,x)=>a+x.calle,0))}</td><td>${f0.format(TL.reduce((a,x)=>a+x.fc,0))}</td></tr></tbody></table></div></div>`);
+  document.querySelectorAll('[data-oabc]').forEach(b=>b.onclick=()=>{$('fAbc').value=b.dataset.oabc;render()});
+  document.querySelectorAll('[data-osort]').forEach(h=>h.onclick=()=>{const k=h.dataset.osort;OCU_SORT=OCU_SORT[0]===k?[k,-OCU_SORT[1]]:[k,1];render()});
+  copyData={h:OC.map(c=>c[1]),r:TL.map(x=>[x.Material,x.Descripcion,x.Marca,x.tipo,x.ABC,...['piso','cal','blq','bod'].map(k=>Math.round(x[k]*100)/100),Math.round(x.pct*10000)/100,Math.round(x.tra*100)/100,Math.round(x.calle*100)/100,Math.round(x.fc)])};
   $('foot').textContent=`Capacidad de la bodega: ${f0.format(cap)} HL. Ocupación PT piso = (piso + calidad + bloqueo) ÷ capacidad. Ocupación + tránsitos suma el almacén de tránsito (${PRE}40). PT en calle = almacén ${PRE}41. Con filtros, los valores son solo de los SKUs filtrados.`;
 }
 let NOMBRES=null,nombresPidiendo=false;
@@ -1083,7 +1097,7 @@ function layout(){try{if(VIEW!=='canal')$('mesSel').innerHTML=''}catch(e){}
 const VIEWINFO={"prev":["Preventa por fecha","Lo que piden los clientes para cada fecha de entrega (TAT y KA), y si el inventario de bodega y el tránsito alcanzan."],"mkt":["PT adicional · MKT","Productos del ZEXI que no están en el maestro (marketplace: licores, hidratantes, snacks…). Solo unidades, sin FC ni cobertura."],"t1":["Tránsitos T1","Producto que viene en tractomulas desde las plantas, convertido a HL."],"inicio":["Resumen del día","Lo más importante del CD en un vistazo: ocupación, riesgos, inventario quieto y llegadas."],"ocu": ["Ocupación de bodega", "Cuánto espacio ocupa el producto terminado frente a la capacidad del CD."], "d1": ["Cobertura D+1", "Días de inventario en bodega y tránsitos, descontando la preventa de mañana."], "d3": ["Cobertura D+3", "Cobertura en bloques de tres días frente a la preventa de la semana."], "canal": ["Volumen entregado por canal", "Entregas del mes por KA, TAT y Socios frente al forecast acumulado."], "tso": ["TSO · Stock out teórico", "Hectolitros que faltan en piso para cubrir el forecast del día."], "rot": ["Rotación por SKU", "Qué producto se mueve, cuánto y qué se está quedando quieto en bodega."], "sku": ["Detalle por SKU", "La ficha completa de un producto: inventario, balance, canales y clientes."], "data": ["Tabla completa", "Todas las columnas de la pestaña Data, con filtros y orden."]};
 function render(){ if(!D)return; try{const vi=VIEWINFO[VIEW]||['',''];$('vt').textContent=vi[0];$('vd').textContent=vi[1];const m=$('mainEl');m.classList.remove('anim');void m.offsetWidth;m.classList.add('anim')}catch(e){} layout(); VIEW==='data'?renderData():VIEW==='sku'?renderSku():VIEW==='t1'?renderT1():VIEW==='mkt'?renderMkt():VIEW==='prev'?renderPrev():VIEW==='inicio'?renderInicio():VIEW==='ocu'?renderOcu():VIEW==='tso'?renderTSO():renderView(); }
 document.querySelectorAll('#tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.v===VIEW);b.onclick=()=>{VIEW=b.dataset.v;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));try{history.replaceState(null,'','#'+VIEW)}catch(e){};render()}});
-['q','fMarca','fLines','fTipo','fEstado','fMov'].forEach(id=>$(id).addEventListener('input',render));
+['q','fMarca','fLines','fTipo','fEstado','fMov','fAbc'].forEach(id=>$(id).addEventListener('input',render));
 $('bCols').onclick=()=>{const c=$('cols');c.style.display=c.style.display==='block'?'none':'block'};
 $('bCopy').onclick=async()=>{
   const txt=[copyData.h.join('\t'),...copyData.r.map(r=>r.join('\t'))].join('\n');
@@ -1243,7 +1257,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261206e';
+const APP_BUILD='20261209o';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
