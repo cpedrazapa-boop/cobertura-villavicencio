@@ -366,8 +366,8 @@ nav.tabs button.on svg{color:#ff5a68}
 <div id="toast"></div>
 <div id="tip"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="centros.js?v=20261211t"></script>
-<script src="engine.js?v=20261211t"></script>
+<script src="centros.js?v=20261211w"></script>
+<script src="engine.js?v=20261211w"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, doc, getDoc, setDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -510,7 +510,7 @@ const VIEWS={
     note:'Días calculados sobre FC Día x3. TOTAL DC = DC Bodega + DC Tránsitos − DC Preventa D+3 (Venta D+3 ÷ FC Día x3). Verde > 4, amarillo 2–4, rojo < 2. Ordenado de menor a mayor.',
     cols:[['Material','MATERIAL','t'],['Descripcion','Descripción','t'],['dcB3','DC BODEGA','n1'],['dcT3','DC TRÁNSITOS','n1'],['dcP3','DC PREVENTA','n1'],['tot3','TOTAL DC','n1',semDC3],['fc3','FC Día x3','n0'],['dProd','DÍAS PROD','n0'],['planta','PLANTA','t']]},
   canal:{title:'VOLUMEN ENTREGADO X CANAL',filter:r=>N(r['FC TOTAL CD'])>0||N(r['Volumen Entregado'])>0,sort:['FC TOTAL CD',-1],
-    note:'% por canal = entregado del canal ÷ Entregado CD (rojo < 20 %, amarillo 20–40 %, verde ≥ 40 %). CD vs FC = Entregado CD ÷ FC MTD, con corte a ayer como el SL (FC del mes × días hasta ayer ÷ 30) (verde ≥ 95 %, amarillo 80–95 %, rojo < 80 %). FC Mes − Entregado = FC Total CD − Entregado CD.',
+    note:'% por canal = entregado del canal ÷ Entregado CD (rojo < 20 %, amarillo 20–40 %, verde ≥ 40 %). CD vs FC = Entregado CD ÷ FC MTD, con corte a ayer como el SL: cada semana del pronóstico se reparte en sus días hábiles (lunes a sábado, 6 en semana completa) y se acumula hasta ayer (verde ≥ 95 %, amarillo 80–95 %, rojo < 80 %). FC Mes − Entregado = FC Total CD − Entregado CD.',
     cols:[['Material','Material','t'],['Descripcion','Descripción','t'],['FC TOTAL CD','FC TOTAL CD','n0'],['FC MES','FC MTD','n0'],['Entregado KA','Entregado KA','n0'],['Entregado TAT','Entregado TAT','n0'],['Entregado Socios','Entregado Socios','n0'],['Volumen Entregado','Entregado CD','n0'],['pKA','%_KA','pct',semPct],['pTAT','%_TAT','pct',semPct],['pSoc','%_SOCIOS','pct',semPct],['cdfc','CD vs FC','pct',semCump],['falta','FC Mes − Entregado','n0']],
     total:true}
 };
@@ -1178,7 +1178,7 @@ function renderCitEst(){const el=$('stCit');if(!el)return;const cs=CODS.filter(c
 async function cargarCitEst(){if(!FB)return;for(const c of CODS){try{const d=await getDoc(doc(FB,CENTROS[c].col,'citas'));if(d.exists()){const b=d.data(),L=JSON.parse(b.data);CIT_EST[c]={act:b.actualizado||'',dias:[...new Set(L.map(x=>x[0]))].sort()}}}catch(e){}}renderCitEst()}
 async function addFiles(list){
   if(typeof XLSX==='undefined'||typeof Engine==='undefined'){msg('No cargó el lector de Excel; recarga la página',true);return}
-  if(Engine.VERSION!=='20261211t'){msg('Tu navegador está usando una versión vieja del motor de cálculo. Recarga la página con Ctrl+F5 y vuelve a subir los archivos.',true);return}
+  if(Engine.VERSION!=='20261211w'){msg('Tu navegador está usando una versión vieja del motor de cálculo. Recarga la página con Ctrl+F5 y vuelve a subir los archivos.',true);return}
   extras.length=0;
   for(const f of list){
     msg('Leyendo '+f.name+'…');
@@ -1195,7 +1195,7 @@ document.addEventListener('click',async e=>{if(e.target.id!=='bSaveFc')return;
   if(!FB){msg('Falta configurar Firebase.',true);return}if(!USER||!puedeEditar()){msg('Entra con tu correo y contraseña para guardar el pronóstico.',true);return}
   e.target.disabled=true;e.target.textContent='Guardando…';
   try{const now=new Date(),pad=x=>String(x).padStart(2,'0'),cargado=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`,bt=writeBatch(FB),hechos=[];
-    for(const c of CODS){const d=files.fc.data.fc[c];if(!d)continue;bt.set(doc(FB,CENTROS[c].col,'fc'),{mes:files.fc.data.mes||null,cargado,data:JSON.stringify(d)});FC_GUARDADO[c]={mes:files.fc.data.mes,cargado,fc:d};hechos.push(nomC(c))}
+    for(const c of CODS){const d=files.fc.data.fc[c];if(!d)continue;bt.set(doc(FB,CENTROS[c].col,'fc'),{mes:files.fc.data.mes||null,semanas:files.fc.data.semanas||null,cargado,data:JSON.stringify(d)});FC_GUARDADO[c]={mes:files.fc.data.mes,semanas:files.fc.data.semanas||null,cargado,fc:d};hechos.push(nomC(c))}
     await bt.commit();files.fc.guardado=true;renderFiles();
     msg('Pronóstico guardado para '+hechos.join(' y ')+'. Reemplazó al anterior. Publica para que la página use el nuevo FC y ABC.')}
   catch(err){e.target.disabled=false;e.target.textContent='Guardar pronóstico ahora';msg('No se pudo guardar el pronóstico ('+(err.code||err.message)+')',true)}});
@@ -1249,7 +1249,7 @@ async function cargarFCGuardado(){
   for(const c of CODS)for(const t of ['sl1','sl2']){try{const d=await getDoc(doc(FB,CENTROS[c].col,t));if(d.exists()){const b=d.data();SL_GUARDADO[t][c]={cargado:b.cargado,data:JSON.parse(b.data)}}}catch(e){}}
   {const t=new Date(),pm=new Date(t.getFullYear(),t.getMonth()-1,1),pk=pm.getFullYear()+'-'+String(pm.getMonth()+1).padStart(2,'0');
    for(const c of CODS){try{const d=await getDoc(doc(FB,CENTROS[c].col,'mes_'+pk));if(d.exists()){const b=d.data();ARCH_PREV[c]={mes:pk,ent:+b.ent||0,cierre:!!b.cierre}}}catch(e){}}}
-  for(const c of CODS){try{const d=await getDoc(doc(FB,CENTROS[c].col,'fc'));if(d.exists()){const b=d.data();FC_GUARDADO[c]={mes:b.mes,cargado:b.cargado,fc:JSON.parse(b.data)}}}catch(e){}}
+  for(const c of CODS){try{const d=await getDoc(doc(FB,CENTROS[c].col,'fc'));if(d.exists()){const b=d.data();FC_GUARDADO[c]={mes:b.mes,semanas:b.semanas||null,cargado:b.cargado,fc:JSON.parse(b.data)}}}catch(e){}}
   renderFiles();
 }
 function renderCen(){
@@ -1258,7 +1258,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261211t';
+const APP_BUILD='20261211w';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
@@ -1277,12 +1277,13 @@ async function preview(){
     const canal=files.sl2&&files.sl2.data.canal?files.sl2.data.canal[c]||null:(SL_GUARDADO.sl2[c]?SL_GUARDADO.sl2[c].data:null);
     const fc=files.fc?(files.fc.data.fc[c]||null):(FC_GUARDADO[c]?FC_GUARDADO[c].fc:null);
     const mes=files.fc?files.fc.data.mes:(FC_GUARDADO[c]?FC_GUARDADO[c].mes:null);
+    const sem=files.fc?files.fc.data.semanas:(FC_GUARDADO[c]?FC_GUARDADO[c].semanas:null);
     // Tránsitos: del listado T1 (HL por SKU) cuando se carga; el almacén …40 del ZEXI solo si no hay T1
     let t1map=null;if(files.t1){const MM={};MASTER.forEach(m=>MM[String(m.Material)]=m);t1map={};files.t1.data.filter(x=>x.ce===c).forEach(x=>{const m=MM[x.mat],q=m?(+m.conte||0):0;t1map[String(x.mat)]=(t1map[String(x.mat)]||0)+x.cant*q/1e5})}
-    let r=Engine.compute(MASTER,files.zexi.data,files.tms?files.tms.data:[],prev,today,c,{sl,canal,fc,mes,t1:t1map});
+    let r=Engine.compute(MASTER,files.zexi.data,files.tms?files.tms.data:[],prev,today,c,{sl,canal,fc,mes,sem,t1:t1map});
     // Mes nuevo con el SL del mes pasado: si lo entregado es igual al cierre guardado del mes anterior, ese SL es viejo y el mes arranca en 0.
     {const a=ARCH_PREV[c],ie=r.columns.indexOf('Volumen Entregado'),ent=r.rows.reduce((x,row)=>x+(+row[ie]||0),0);
-     if(!r.cierre&&a&&a.ent>0&&ent>0&&Math.abs(ent-a.ent)<=a.ent*0.003){r=Engine.compute(MASTER,files.zexi.data,files.tms?files.tms.data:[],prev,today,c,{sl:{},canal:{},fc,mes,t1:t1map});r.slViejo=a.mes;slViejo.push(nomC(c))}}
+     if(!r.cierre&&a&&a.ent>0&&ent>0&&Math.abs(ent-a.ent)<=a.ent*0.003){r=Engine.compute(MASTER,files.zexi.data,files.tms?files.tms.data:[],prev,today,c,{sl:{},canal:{},fc,mes,sem,t1:t1map});r.slViejo=a.mes;slViejo.push(nomC(c))}}
     r.generado=gen;const inp=document.querySelector(`#cenTbl input[data-cap="${c}"]`);r.capacidad=N(inp&&inp.value)||CENTROS[c].cap||null;
     if(files.t1){const MM={};MASTER.forEach(m=>MM[String(m.Material)]=m);r.t1=files.t1.data.filter(x=>x.ce===c).map(x=>{const m=MM[x.mat],q=m?(+m.conte||0):0;return [x.mat,x.fecha,x.cant,Math.round(x.cant*q/1e3)/100,x.origen,x.placa,x.entrega]})}
     r.mkt=mktDe(files.zexi.data,c);
@@ -1295,7 +1296,7 @@ async function preview(){
   if(pending[CENTRO]&&pending[CENTRO].mkt)MKT={cargado:'vista previa',data:pending[CENTRO].mkt};
   PREVF=pending[CENTRO]&&pending[CENTRO].prevf?Object.assign({cargado:'vista previa'},pending[CENTRO].prevf):PREVF;PF_SEL=null;
   if(pending[CENTRO]){CLIENTES=conNombres(pending[CENTRO].clientes)||null;setData(pending[CENTRO],'vista previa sin publicar');$('stale').innerHTML='<span class="badge">Vista previa</span>'}
-  msg(`Listo para publicar: ${Object.keys(pending).map(nomC).join(' y ')}. Estás viendo ${nomC(CENTRO)}; revisa y publica.`+(solo?' (Preventa en formato del Excel: solo se publica este centro.)':'')+(!files.t1?' Sin listado de Tránsitos T1: el tránsito se toma del almacén …40 del ZEXI; sube el T1 para usar las tractomulas.':'')+(slViejo.length?` Ojo: el SL cargado en ${slViejo.join(' y ')} es el de ${nomMes(Object.values(ARCH_PREV)[0].mes).toLowerCase()} (igual al cierre guardado), así que este mes arranca con entregado en 0 hasta que subas el SL del mes nuevo.`:''));
+  msg(`Listo para publicar: ${Object.keys(pending).map(nomC).join(' y ')}. Estás viendo ${nomC(CENTRO)}; revisa y publica.`+(solo?' (Preventa en formato del Excel: solo se publica este centro.)':'')+(Object.values(out).some(x=>x.fcMtdModo==='dias30')&&!Object.values(out).some(x=>x.cierre)?' El pronóstico guardado es de antes del cálculo por semanas: vuelve a subir el pronóstico del mes para que el FC MTD se reparta por semana (÷ 6 días).':'')+(!files.t1?' Sin listado de Tránsitos T1: el tránsito se toma del almacén …40 del ZEXI; sube el T1 para usar las tractomulas.':'')+(slViejo.length?` Ojo: el SL cargado en ${slViejo.join(' y ')} es el de ${nomMes(Object.values(ARCH_PREV)[0].mes).toLowerCase()} (igual al cierre guardado), así que este mes arranca con entregado en 0 hasta que subas el SL del mes nuevo.`:''));
   $('bPub').disabled=!(FB&&puedeEditar());
   if(!FB)msg('Vista previa local: falta configurar Firebase para poder publicar.',true);
   else if(!USER)msg('Entra con tu correo y contraseña para publicar.',true);
@@ -1340,7 +1341,7 @@ $('bPub').onclick=async()=>{
       if(P.t1)batch.set(doc(FB,col,'t1'),{cargado:P.generado,data:JSON.stringify(P.t1)});
       if(P.mkt)batch.set(doc(FB,col,'mkt'),{cargado:P.generado,data:JSON.stringify(P.mkt)});
       if(P.prevf)batch.set(doc(FB,col,'preventa'),{cargado:P.generado,data:JSON.stringify(P.prevf)});
-      if(files.fc&&files.fc.data.fc[c])batch.set(doc(FB,col,'fc'),{mes:files.fc.data.mes||null,cargado:P.generado,data:JSON.stringify(files.fc.data.fc[c])});
+      if(files.fc&&files.fc.data.fc[c])batch.set(doc(FB,col,'fc'),{mes:files.fc.data.mes||null,semanas:files.fc.data.semanas||null,cargado:P.generado,data:JSON.stringify(files.fc.data.fc[c])});
       try{const g=String(P.generado);let y=+g.slice(0,4),m=+g.slice(5,7),dHoy=+g.slice(8,10);if(P.cierre){if(P.cierre>m)y--;m=P.cierre}
         const mk=y+'-'+String(m).padStart(2,'0'),cols=P.columns,ix=ACOLS.map(c=>cols.indexOf(c)),ie=cols.indexOf('Volumen Entregado'),ifc=cols.indexOf('FC TOTAL CD');
         const data=P.rows.filter(r=>(+r[ie]||0)>0||(+r[ifc]||0)>0).map(r=>ix.map(i=>i<0?'':(typeof r[i]==='number'?Math.round(r[i]*1000)/1000:r[i]))),ent=data.reduce((a,r)=>a+(+r[10]||0),0);
@@ -1359,7 +1360,7 @@ $('bPub').onclick=async()=>{
   try{await cargarMeses()}catch(e){}
   for(const c of Object.keys(pending)){if(files.sl1&&files.sl1.data.sol&&files.sl1.data.sol[c])SL_GUARDADO.sl1[c]={cargado:pending[c].generado,data:files.sl1.data.sol[c]};if(files.sl2&&files.sl2.data.canal&&files.sl2.data.canal[c])SL_GUARDADO.sl2[c]={cargado:pending[c].generado,data:files.sl2.data.canal[c]}}
   if(files.fc&&ok.length)files.fc.guardado=true;
-  if(files.fc)for(const c of Object.keys(pending))if(files.fc.data.fc[c])FC_GUARDADO[c]={mes:files.fc.data.mes,cargado:pending[c].generado,fc:files.fc.data.fc[c]};
+  if(files.fc)for(const c of Object.keys(pending))if(files.fc.data.fc[c])FC_GUARDADO[c]={mes:files.fc.data.mes,semanas:files.fc.data.semanas||null,cargado:pending[c].generado,fc:files.fc.data.fc[c]};
   if(bad.length){msg((ok.length?'Publicado: '+ok.join(' y ')+'. ':'')+'No se pudo publicar: '+bad.join('; '),true);$('bPub').disabled=false}
   else{msg('Publicado: '+ok.join(' y ')+'. Todos ven ahora esta versión. '+tsoMsg.join(' · ')+'.');toast('Publicado para todos');$('stale').innerHTML=''}
 };

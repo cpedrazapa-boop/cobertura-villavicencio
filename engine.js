@@ -219,16 +219,17 @@
     const semRow = rows.slice(0, h).find(r => r && norm(r[0]) === 'semana') || [];
     const wcols = hdr.map((v, j) => j).filter(j => norm(hdr[j]) === 'hl' && (!tipoRow.length || norm(tipoRow[j] || tipoRow.slice(0, j + 1).filter(x => x != null).pop()).startsWith('pronostico')));
     if (!wcols.length) throw new Error('Pronóstico: no encontré las columnas de semanas (hl)');
-    const fc = {};
+    const fc = {}, fw = {};
     for (let i = h + 1; i < rows.length; i++) {
       const r = rows[i]; if (!r) continue; const c = key(r[cC]), k = key(r[cS]);
       if (!/^AV\d+$/.test(c) || !/^\d+$/.test(k)) continue;
       const m = fc[c] || (fc[c] = {}); m[k] = (m[k] || 0) + wcols.reduce((a, j) => a + num(r[j]), 0);
+      const wm = fw[c] || (fw[c] = {}), wv = wm[k] || (wm[k] = wcols.map(() => 0)); wcols.forEach((j, x) => wv[x] += num(r[j]));
     }
     let mes = null; const f = rows.slice(-6).flat().find(v => typeof v === 'string' && /mes es/i.test(v)); if (f) { const mm = f.match(/mes es (\d+)/i); if (mm) mes = +mm[1]; }
     const out = {};
-    for (const c in fc) { const abc = abcDe(fc[c]); out[c] = {}; for (const k in fc[c]) out[c][k] = { fc: Math.round(fc[c][k] * 100) / 100, ka: 0, abc: abc[k] || 'C' }; }
-    return { tipo: 'fc', mes, semanas: wcols.map(j => semRow[j]).filter(v => v != null), fc: out };
+    for (const c in fc) { const abc = abcDe(fc[c]); out[c] = {}; for (const k in fc[c]) out[c][k] = { fc: Math.round(fc[c][k] * 100) / 100, ka: 0, abc: abc[k] || 'C', w: fw[c][k].map(v => Math.round(v * 1000) / 1000) }; }
+    return { tipo: 'fc', mes, semanas: wcols.map(j => semRow[j] == null ? null : +semRow[j]), fc: out };
   }
 
   /* ---------- Maestro de clientes (código -> nombre) ---------- */
@@ -305,6 +306,21 @@
     const day = cierre ? new Date(today.getFullYear() - (cierre > mesHoy ? 1 : 0), cierre, 0).getDate() : Math.max(1, today.getDate() - 1);
     const BJ = cierre ? 1 : (today.getDate() <= 1 ? 0 : Math.min(1, (today.getDate() - 1) / 30));
     const semana = weeknum(today);
+    // FC MTD por semanas: cada semana del pronóstico se reparte en sus días hábiles (lunes a sábado) dentro del mes
+    // (6 en una semana completa) y se acumulan los días hasta ayer. Sin semanas guardadas, FC del mes × días ÷ 30.
+    let mtdPeso = null;
+    const sems = Array.isArray(extra.sem) ? extra.sem : null;
+    if (fc && sems && sems.length && !cierre && mesFc) {
+      const y = today.getFullYear() - (mesFc > mesHoy ? 1 : 0), dm = new Date(y, mesFc, 0).getDate();
+      const isoW = d => { const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())); const dn = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - dn); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y0) / 864e5 + 1) / 7); };
+      const habiles = sems.map(() => 0), hasta = sems.map(() => 0), corte = mesFc === mesHoy ? today.getDate() - 1 : dm;
+      const dias = sems.map(() => []);
+      for (let d = 1; d <= dm; d++) { const dt = new Date(y, mesFc - 1, d), ix = sems.indexOf(isoW(dt)); if (ix >= 0) dias[ix].push({ d, dom: dt.getDay() === 0 }); }
+      dias.forEach((L, ix) => { const hab = L.filter(x => !x.dom), usa = hab.length ? hab : L; // semana con solo domingo en el mes: su FC cae ese día
+        habiles[ix] = usa.length; hasta[ix] = usa.filter(x => x.d <= corte).length; });
+      mtdPeso = sems.map((w, i) => habiles[i] ? hasta[i] / habiles[i] : 0);
+    }
+    const fcMtd = (F, AL) => F && F.w && mtdPeso && F.w.length === mtdPeso.length ? F.w.reduce((a, v, i) => a + v * mtdPeso[i], 0) : AL * BJ;
     const conteOf = {}; master.forEach(m => conteOf[key(m.Material)] = num(m.conte));
     // índices ZEXI
     const zByKey = {}, zFirstByMat = {};
@@ -335,7 +351,7 @@
       const CAL = zA ? zA.ctrl * Q / 1e5 : 0, BLQ = zA ? zA.bloq * Q / 1e5 : 0;
       const CALLE = zC ? (zC.libre + zC.ctrl + zC.bloq) * Q / 1e5 : 0;
       const F = fc ? fc[mat] : null;
-      const AL = fc ? (F ? F.fc : 0) : (nativo ? num(m['FC TOTAL CD']) : 0), AM = AL * BJ;
+      const AL = fc ? (F ? F.fc : 0) : (nativo ? num(m['FC TOTAL CD']) : 0), AM = fc ? fcMtd(F, AL) : AL * BJ;
       const Z = div(AM, day);
       const zF = zFirstByMat[mat + CENTRO];
       const Y = zF ? div(zF.ctrl * Q / 1e5, Z) : 0;
@@ -357,7 +373,7 @@
         'Venta tat': V, 'Venta Ka': W, 'Inv. Transito': X, 'Stock out': Y, 'FC Dia': Z, 'Dias cobertura': AA, 'Stock Seguridad HL': 0,
         'Stock Seguridad DC': 0, 'TMS': AD, 'Fecha Arribo TMS': AE, 'Fecha Prox Prod': nativo ? m['Fecha Prox Prod'] : null, 'Planta': nativo ? (m.Planta || null) : null, 'Htls Prod Plan': nativo ? m['Htls Prod Plan'] : null,
         'Riesgo HL': AI, 'Riesgo DC': AJ, 'FC TOTAL CD': AL, 'FC MES': AM, 'Volumen Entregado': AN, 'Forescast KA': AO,
-        'Forescaste TAT': Math.max(0, AM - AO), 'FC MTD KA': AO * BJ, 'Volumen Solicitado': AR, '%Cumpl. Ventas': div(AR, AM),
+        'Forescaste TAT': Math.max(0, AM - AO), 'FC MTD KA': AL ? AO * (AM / AL) : 0, 'Volumen Solicitado': AR, '%Cumpl. Ventas': div(AR, AM),
         'Volumen recibido2': AT, '%Cumpl. T1': div(AT, AM), 'Venta W+1': AV, 'Cumpl. CD': div(AN, AM), 'Cumpl. Ventas': div(AR, AM),
         'Entregado TAT': AY, 'Entregado KA': AZ, 'Entregado Socios': BB, 'DC TMS': div(AD, Z), 'DC BODEGA': div(R, Z), 'DC PREVENTA': div(AV, Z),
         'DC TRANSITOS': div(X, Z), 'VENTA D+3': BG, 'PRD 1.5 EST': BH, 'PRD 1,5 PQ': BH * cj,
@@ -366,7 +382,7 @@
       return COLUMNS.map(c => { const x = v[c]; return typeof x === 'number' ? Math.round(x * 100) / 100 : (x == null ? null : x); });
     });
     const matched = master.filter(m => zByKey[key(m.Material) + CENTRO + CENTRO.replace(/\D/g, '') + '01']).length;
-    return { columns: COLUMNS, rows, dia: day, cierre: cierre || null, tranFuente: extra.t1 ? 'T1' : 'ZEXI', semana, centro: CENTRO, clientes: prev.clientes || null, d1day: prev.d1day || null, dias: prev.dias || null, stats: { zexi: zexiRows.length, tms: tmsRows.length, prevD1: Object.keys(prev.d1).length, prevD3: Object.keys(prev.d3).length, skusConZexi: matched } };
+    return { columns: COLUMNS, rows, dia: day, cierre: cierre || null, tranFuente: extra.t1 ? 'T1' : 'ZEXI', fcMtdModo: mtdPeso ? 'semanas' : 'dias30', semana, centro: CENTRO, clientes: prev.clientes || null, d1day: prev.d1day || null, dias: prev.dias || null, stats: { zexi: zexiRows.length, tms: tmsRows.length, prevD1: Object.keys(prev.d1).length, prevD3: Object.keys(prev.d3).length, skusConZexi: matched } };
   }
 
   /* Elige la hoja correcta dentro de un libro (por nombre, o la primera) */
@@ -375,6 +391,6 @@
     return { name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }) };
   }
 
-  const api = { VERSION: '20261211t', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
+  const api = { VERSION: '20261211w', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);
