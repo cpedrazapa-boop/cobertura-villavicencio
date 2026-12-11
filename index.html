@@ -366,7 +366,7 @@ nav.tabs button.on svg{color:#ff5a68}
 </div>
 <div id="toast"></div>
 <div id="tip"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>if(document.body&&document.body.dataset.modo==="cargar"||/cargador/.test(location.pathname))document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"><\/script>')</script>
 <script src="centros.js?v=20261211w"></script>
 <script src="engine.js?v=20261211w"></script>
 <script type="module">
@@ -405,13 +405,14 @@ function setData(d,info){
 async function loadStatic(note){
   try{const d=await (await fetch(CEN.data+'?v='+Date.now(),{cache:'no-store'})).json();setData(d,note||'')}catch(e){$('sub').textContent=`${CEN.nombre} todavía no tiene datos publicados.`+(document.body.dataset.modo==='cargar'?' Sube los archivos y publica.':'')}
 }
-let CLIENTES=null;
+let CLIENTES=null,EXTRA_OK=true;
 async function loadChunks(meta){
   const parts=await Promise.all(Array.from({length:meta.chunks},(_,i)=>getDoc(doc(FB,COL,'c'+i))));
   const all=[];for(const p of parts){const b=p.exists()?p.data():null;if(!b||b.version!==meta.version)return false;all.push(...JSON.parse(b.rows))}
-  await cargarT1();
-  CLIENTES=null;
-  if(meta.kchunks){try{const ks=await Promise.all(Array.from({length:meta.kchunks},(_,i)=>getDoc(doc(FB,COL,'k'+i))));CLIENTES={};for(const k of ks){const b=k.exists()?k.data():null;if(b&&b.version===meta.version)Object.assign(CLIENTES,JSON.parse(b.data))}}catch(e){CLIENTES=null}}
+  EXTRA_OK=false;CLIENTES=null;
+  const extra=(async()=>{const tareas=[cargarT1()];
+  if(meta.kchunks)tareas.push((async()=>{try{const ks=await Promise.all(Array.from({length:meta.kchunks},(_,i)=>getDoc(doc(FB,COL,'k'+i))));CLIENTES={};for(const k of ks){const b=k.exists()?k.data():null;if(b&&b.version===meta.version)Object.assign(CLIENTES,JSON.parse(b.data))}}catch(e){CLIENTES=null}})());
+  await Promise.all(tareas);EXTRA_OK=true;if(D&&['t1','prev','mkt','sku','canal'].includes(VIEW))render()})();
   setData({columns:meta.columns,rows:all,d1day:meta.d1day||null,dias:meta.dias||null,dia:meta.dia||null,cierre:meta.cierre||null,tranFuente:meta.tranFuente||null,capacidad:meta.capacidad||null,semana:meta.semana,centro:meta.centro,generado:meta.generado},meta.por?'por '+meta.por:'');
   cargarMeses().then(()=>{if(VIEW==='canal')render()});
   return true;
@@ -857,9 +858,11 @@ async function cargarHist(){ // últimos 14 días: hist_ (al publicar) y, de res
   if(FB){const fechas=Array.from({length:14},(_,i)=>{const d=new Date(base);d.setDate(d.getDate()-i);return ymd(d)});
     const ds=await Promise.all(fechas.map(f=>getDoc(doc(FB,COL,'hist_'+f)).catch(()=>null)));
     ds.forEach((d,i)=>{if(d&&d.exists())out[fechas[i]]=d.data()});
-    const meses=[...new Set(fechas.map(f=>f.slice(0,7)))];
-    for(const m of meses){const t=await cargarMes(m);for(const f in t){if(!fechas.includes(f))continue;let so=0,fc=0,p=0;for(const [k,[pi,fd]] of Object.entries(t[f])){p+=pi;fc+=fd;so+=Math.max(0,fd-pi)}
-      out[f]=Object.assign({piso:p,tso:dv(so,fc),tsoHl:so},out[f]||{})}}
+    // TSO: viene en hist_ desde que se publica; solo para los días que no lo traen se lee su foto tso_ (una por día, no el mes)
+    const falta=fechas.filter(f=>!(out[f]&&out[f].tso!=null));
+    const ts=await Promise.all(falta.map(f=>getDoc(doc(FB,COL,'tso_'+f)).catch(()=>null)));
+    ts.forEach((d,i)=>{if(!d||!d.exists())return;const b=d.data(),t=JSON.parse(b.data);let so=0,fc=0,p=0;for(const k in t){const [pi,fd]=t[k];p+=pi;fc+=fd;so+=Math.max(0,fd-pi)}
+      out[falta[i]]=Object.assign({piso:p,tso:dv(so,fc),tsoHl:so},out[falta[i]]||{})});
   }
   out[fechaDatos()]=Object.assign({},out[fechaDatos()]||{},kpisDe(rows),{tso:(out[fechaDatos()]&&out[fechaDatos()].tso!=null)?out[fechaDatos()].tso:kpisDe(rows).tso});
   HIST_CACHE[key]=out;return out;
@@ -941,7 +944,7 @@ async function cargarCitas(){CITAS=null;if(!FB)return;try{const d=await getDoc(d
 const hoyISO=(o=0)=>{const d=new Date();d.setDate(d.getDate()+o);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const DSEM=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 function citaTxt(c){if(!c)return '<span class="cita no">Sin cita</span>';const d=new Date(c[0]+'T12:00:00'),cl=c[0]===hoyISO()?'hoy':c[0]===hoyISO(1)?'man':'',et=c[0]===hoyISO()?'Hoy':c[0]===hoyISO(1)?'Mañana':DSEM[d.getDay()]+' '+c[0].slice(8,10)+'/'+c[0].slice(5,7);return `<span class="cita ${cl}" title="Nro. de asignación ${esc(c[3]||'—')}${c[4]?' · '+esc(c[4]):''}">${et} · ${esc(c[1])}</span>`}
-async function cargarT1(){await cargarCitas();await cargarMkt();await cargarPrevF();T1=null;if(!FB)return;try{const d=await getDoc(doc(FB,COL,'t1'));if(d.exists()){const b=d.data();T1={cargado:b.cargado,data:JSON.parse(b.data)}}}catch(e){}}
+async function cargarT1(){T1=null;await Promise.all([cargarCitas(),cargarMkt(),cargarPrevF(),(async()=>{if(!FB)return;try{const d=await getDoc(doc(FB,COL,'t1'));if(d.exists()){const b=d.data();T1={cargado:b.cargado,data:JSON.parse(b.data)}}}catch(e){}})()])}
 function renderT1(){
   $('kpis').innerHTML='';
   if(!T1||!T1.data||!T1.data.length){$('charts').innerHTML='<div class="card full empty" style="grid-column:1/-1">No hay tránsitos T1 cargados para este centro. Súbelos desde el cargador con el listado de tránsitos intercompañías de SAP.</div>';$('foot').textContent='';return}
@@ -1100,7 +1103,7 @@ function layout(){try{if(VIEW!=='canal')$('mesSel').innerHTML=''}catch(e){}
   if(VIEW!=='rot'&&VIEW!=='ocu'&&VIEW!=='tso'&&VIEW!=='inicio'&&VIEW!=='t1'&&VIEW!=='mkt'&&VIEW!=='prev')$('charts').innerHTML='';
 }
 const VIEWINFO={"prev":["Preventa por fecha","Lo que piden los clientes para cada fecha de entrega (TAT y KA), y si el inventario de bodega y el tránsito alcanzan."],"mkt":["PT adicional · MKT","Productos del ZEXI que no están en el maestro (marketplace: licores, hidratantes, snacks…). Solo unidades, sin FC ni cobertura."],"t1":["Tránsitos T1","Producto que viene en tractomulas desde las plantas, convertido a HL."],"inicio":["Resumen del día","Lo más importante del CD en un vistazo: ocupación, riesgos, inventario quieto y llegadas."],"ocu": ["Ocupación de bodega", "Cuánto espacio ocupa el producto terminado frente a la capacidad del CD."], "d1": ["Cobertura D+1", "Días de inventario en bodega y tránsitos, descontando la preventa de mañana."], "d3": ["Cobertura D+3", "Cobertura en bloques de tres días frente a la preventa de la semana."], "canal": ["Volumen entregado por canal", "Entregas del mes por KA, TAT y Socios frente al forecast acumulado."], "tso": ["TSO · Stock out teórico", "Hectolitros que faltan en piso para cubrir el forecast del día."], "rot": ["Rotación por SKU", "Qué producto se mueve, cuánto y qué se está quedando quieto en bodega."], "sku": ["Detalle por SKU", "La ficha completa de un producto: inventario, balance, canales y clientes."], "data": ["Tabla completa", "Todas las columnas de la pestaña Data, con filtros y orden."]};
-function render(){ if(!D)return; try{const vi=VIEWINFO[VIEW]||['',''];$('vt').textContent=vi[0];$('vd').textContent=vi[1];const m=$('mainEl');m.classList.remove('anim');void m.offsetWidth;m.classList.add('anim')}catch(e){} layout(); VIEW==='data'?renderData():VIEW==='sku'?renderSku():VIEW==='t1'?renderT1():VIEW==='mkt'?renderMkt():VIEW==='prev'?renderPrev():VIEW==='inicio'?renderInicio():VIEW==='ocu'?renderOcu():VIEW==='tso'?renderTSO():renderView(); }
+function render(){ if(!D)return; try{const vi=VIEWINFO[VIEW]||['',''];$('vt').textContent=vi[0];$('vd').textContent=vi[1];const m=$('mainEl');m.classList.remove('anim');void m.offsetWidth;m.classList.add('anim')}catch(e){} layout(); if(!EXTRA_OK&&['t1','prev','mkt'].includes(VIEW)){$('kpis').innerHTML='';$('charts').innerHTML='<div class="card full empty" style="grid-column:1/-1">Cargando…</div>';$('foot').textContent='';return} VIEW==='data'?renderData():VIEW==='sku'?renderSku():VIEW==='t1'?renderT1():VIEW==='mkt'?renderMkt():VIEW==='prev'?renderPrev():VIEW==='inicio'?renderInicio():VIEW==='ocu'?renderOcu():VIEW==='tso'?renderTSO():renderView(); }
 document.querySelectorAll('#tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.v===VIEW);b.onclick=()=>{VIEW=b.dataset.v;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));try{history.replaceState(null,'','#'+VIEW)}catch(e){};render()}});
 ['q','fMarca','fLines','fTipo','fEstado','fMov'].forEach(id=>$(id).addEventListener('input',render));
 // Filtro ABC de selección múltiple (A, B, C, sin clasificar)
@@ -1268,7 +1271,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261211a';
+const APP_BUILD='20261211r';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
@@ -1343,7 +1346,14 @@ $('bPub').onclick=async()=>{
        let ya=null;try{const e=await getDoc(tref);if(e.exists())ya=e.data()}catch(e){}
        {const cols=P.columns,rs=P.rows.map(a=>{const o={};cols.forEach((c,i)=>o[c]=a[i]);return o}),s=k=>rs.reduce((a,r)=>a+(+r[k]||0),0),cap=P.capacidad||0;
         const piso=s('Inv. Piso'),cal=s('Inv. Calidad'),blq=s('Inv. Bloqueo'),tra=s('Inv. Transito'),fcd=s('FC Dia'),ent=s('Volumen Entregado'),fcm=s('FC MES');
-        batch.set(doc(FB,col,'hist_'+fecha),{fecha,hora,ocu:cap?(piso+cal+blq)/cap:null,ocuT:cap?(piso+cal+blq+tra)/cap:null,piso,tra,dc:fcd?piso/fcd:0,cump:fcm?ent/fcm:0,ent});}
+        const fotoT=(ya&&!$('tsoRep').checked)?JSON.parse(ya.data):foto;let so=0,fct=0;for(const k in fotoT){const [pi,fd]=fotoT[k];fct+=fd;so+=Math.max(0,fd-pi)}
+        batch.set(doc(FB,col,'hist_'+fecha),{fecha,hora,ocu:cap?(piso+cal+blq)/cap:null,ocuT:cap?(piso+cal+blq+tra)/cap:null,piso,tra,dc:fcd?piso/fcd:0,cump:fcm?ent/fcm:0,ent,tso:fct?so/fct:0,tsoHl:so});
+        // completar el TSO en el historial de los 14 días anteriores (para que el resumen no tenga que leer las fotos)
+        try{const base=new Date(fecha+'T12:00:00'),fs=Array.from({length:14},(_,i)=>{const d=new Date(base);d.setDate(d.getDate()-i-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')});
+          const hs=await Promise.all(fs.map(f=>getDoc(doc(FB,col,'hist_'+f)).catch(()=>null)));
+          await Promise.all(fs.map(async(f,i)=>{const h=hs[i];if(h&&h.exists()&&h.data().tso!=null)return;const t=await getDoc(doc(FB,col,'tso_'+f)).catch(()=>null);if(!t||!t.exists())return;
+            const T=JSON.parse(t.data().data);let s2=0,f2=0,p2=0;for(const k in T){const [pi,fd]=T[k];p2+=pi;f2+=fd;s2+=Math.max(0,fd-pi)}
+            batch.set(doc(FB,col,'hist_'+f),Object.assign({fecha:f},h&&h.exists()?h.data():{piso:p2},{tso:f2?s2/f2:0,tsoHl:s2}))}))}catch(e){}}
        if(!ya||$('tsoRep').checked){batch.set(tref,{fecha,hora,data:JSON.stringify(foto)});tsoMsg.push(`${nomC(c)}: foto TSO del ${fecha} guardada (${hora})`)}
        else tsoMsg.push(`${nomC(c)}: la foto TSO de hoy ya estaba (${ya.hora||'primera publicación'}), no se cambió`);}
       if(files.sl1&&files.sl1.data.sol&&files.sl1.data.sol[c])batch.set(doc(FB,col,'sl1'),{cargado:P.generado,data:JSON.stringify(files.sl1.data.sol[c])});
