@@ -43,7 +43,7 @@ tr:hover td{background:color-mix(in srgb,var(--acc) 6%,transparent)}
 .citbox{margin-top:12px;border:1.5px dashed var(--line);border-radius:10px;padding:12px}.citbox b{display:block}.citbox small{color:var(--mute);display:block;margin:4px 0 8px}
 .citbox textarea{width:100%;box-sizing:border-box;font:12px/1.4 ui-monospace,monospace;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--card);color:inherit;resize:vertical}
 .citbox .row{margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.citbox input,.citbox select{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:inherit}
-.cita{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(0,0,0,.06);white-space:nowrap}.cita.hoy{background:#d9f2e3;color:#0b6b35}.cita.man{background:#fff1cc;color:#7a5600}.cita.no{background:transparent;color:var(--mute);font-weight:400}#upd p{margin:4px 0 12px;color:var(--mute)}
+.cita{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(0,0,0,.06);white-space:nowrap}.cita.hoy{background:#d9f2e3;color:#0b6b35}.cita.man{background:#fff1cc;color:#7a5600}.cita.venc{background:#fde4e4;color:#b42318}.cita.no{background:transparent;color:var(--mute);font-weight:400}#upd p{margin:4px 0 12px;color:var(--mute)}
 .drops{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .drop{border:1.5px dashed var(--line);border-radius:10px;padding:12px;cursor:pointer}
 .drop.ok{border-color:var(--grn);border-style:solid}.drop.err{border-color:var(--red)}
@@ -950,7 +950,10 @@ function renderT1(){
   const fds=[...new Set(L.map(x=>x.f))].sort(),porF=fds.map(f=>({f,hl:L.filter(x=>x.f===f).reduce((a,x)=>a+x.hl,0),n:new Set(L.filter(x=>x.f===f).map(x=>x.pl)).size}));
   const camion={};L.forEach(x=>{const c=camion[x.pl]||(camion[x.pl]={pl:x.pl,f:x.f,o:x.o,hl:0,sk:new Set(),it:[]});c.hl+=x.hl;c.sk.add(x.m);c.it.push(x);if(x.f<c.f)c.f=x.f});
   const CI=(CITAS&&CITAS.data)||[];
-  Object.values(camion).forEach(c=>{const cand=CI.filter(x=>x[2]===c.pl&&x[0]>=c.f).sort((a,b)=>(a[0]+a[1]).localeCompare(b[0]+b[1]));c.cita=cand[0]||null});
+  // Por asignación queda solo la cita más reciente (pegada de último o, si no se sabe, la de fecha más nueva)
+  const porAsg={};CI.forEach(x=>{if(!x[3])return;const o=porAsg[x[3]];if(!o||(+x[5]||0)>(+o[5]||0)||((+x[5]||0)===(+o[5]||0)&&(x[0]+x[1])>(o[0]+o[1])))porAsg[x[3]]=x});
+  const CIv=CI.filter(x=>!x[3]||porAsg[x[3]]===x),hoyC=hoyISO();
+  Object.values(camion).forEach(c=>{const L=CIv.filter(x=>x[2]===c.pl&&x[0]>=c.f).sort((a,b)=>(a[0]+a[1]).localeCompare(b[0]+b[1]));const fut=L.filter(x=>x[0]>=hoyC);c.cita=fut[0]||L[L.length-1]||null;c.vencida=!!(c.cita&&c.cita[0]<hoyC)});
   const cams=Object.values(camion).sort((a,b)=>(a.cita?0:1)-(b.cita?0:1)||(a.cita&&b.cita?(a.cita[0]+a.cita[1]).localeCompare(b.cita[0]+b.cita[1]):0)||a.f.localeCompare(b.f)||b.hl-a.hl);
   const conCita=cams.filter(c=>c.cita).length;
   const agG={};cams.forEach(c=>{const k=!c.cita?'~':c.cita[0];const o=agG[k]||(agG[k]={hl:0,n:0});o.hl+=c.hl;o.n++});
@@ -974,7 +977,7 @@ function renderT1(){
    <div class="card viz"><h4>SKUs que vienen en camino</h4><div class="cs">HL y unidades de venta por SKU, y cuántos días de su FC cubren.</div><div class="tscroll"><table class="tt"><thead><tr><th class="t">SKU</th><th class="t">Descripción</th><th>Unid. venta</th><th>HL</th><th>Días FC</th><th>Camiones</th></tr></thead><tbody>
      ${skus.map(x=>`<tr data-sku="${esc(x.m)}"><td class="t">${esc(x.m)}</td><td class="t" title="${esc(x.d)}">${esc(x.d)}</td><td>${x.cj?f0.format(x.cj)+' '+esc(x.um):'—'}</td><td>${f0.format(x.hl)}</td><td>${x.fc?f1.format(x.hl/x.fc):'—'}</td><td>${x.pl.size}</td></tr>`).join('')}</tbody></table></div></div>
    <div class="card full"><div class="ch">TRACTOMULAS EN TRÁNSITO</div><div class="tscroll" style="max-height:520px"><table class="tt"><thead><tr><th class="t">Placa</th><th class="t">Cita DeltaX</th><th class="t">Salida</th><th class="t">Origen</th><th>HL</th><th>SKUs</th><th class="t">Contenido</th></tr></thead><tbody>
-     ${cams.map(c=>`<tr><td class="t"><b>${esc(c.pl)}</b></td><td class="t">${citaTxt(c.cita)}</td><td class="t">${fF(c.f)}</td><td class="t" title="${esc(c.o)}">${esc(planta(c.o))}</td><td>${f0.format(c.hl)}</td><td>${c.sk.size}</td><td class="t" style="white-space:normal;max-width:none">${c.it.map(x=>`<span class="chip" data-sku="${esc(x.m)}" style="cursor:pointer">${esc(x.d)} · ${x.cj?f0.format(x.cj)+' '+esc(x.um):f0.format(x.u)+' und'}</span>`).join(' ')}</td></tr>`).join('')}
+     ${cams.map(c=>`<tr><td class="t"><b>${esc(c.pl)}</b></td><td class="t">${c.vencida?citaTxt(c.cita).replace('class="cita','class="cita venc').replace('">','">Vencida · '):citaTxt(c.cita)}</td><td class="t">${fF(c.f)}</td><td class="t" title="${esc(c.o)}">${esc(planta(c.o))}</td><td>${f0.format(c.hl)}</td><td>${c.sk.size}</td><td class="t" style="white-space:normal;max-width:none">${c.it.map(x=>`<span class="chip" data-sku="${esc(x.m)}" style="cursor:pointer">${esc(x.d)} · ${x.cj?f0.format(x.cj)+' '+esc(x.um):f0.format(x.u)+' und'}</span>`).join(' ')}</td></tr>`).join('')}
      <tr class="tot"><td class="t">Total</td><td class="t">${CI.length?conCita+' con cita':''}</td><td></td><td></td><td>${f0.format(tot)}</td><td>${skus.length}</td><td></td></tr></tbody></table></div></div>`;
   copyData={h:['Placa','Cita día','Cita hora','Salida','Origen','SKU','Descripción','Unidades','HL'],r:L.map(x=>{const c=camion[x.pl].cita;return [x.pl,c?c[0]:'',c?c[1]:'',x.f,planta(x.o),x.m,x.d,x.u,Math.round(x.hl*10)/10]})};
   $('foot').textContent=`Listado de tránsitos intercompañías de SAP cargado ${T1.cargado||''}.${CITAS?` Citas DeltaX actualizadas ${CITAS.actualizado||''}.`:' Sin citas DeltaX cargadas.'} HL = unidades × contenido (cc) ÷ 100.000. Clic en un SKU para ver su ficha.`;
@@ -1226,7 +1229,9 @@ let CIT_P=null;
     $('bCit').disabled=true;$('bCit').textContent='Guardando…';
     try{const col=CENTROS[ce].col,ref=doc(FB,col,'citas'),d=await getDoc(ref);let prev=[];if(d.exists())try{prev=JSON.parse(d.data().data)}catch(e){}
       const lim=hoyISO(-10),now=new Date(),pad=x=>String(x).padStart(2,'0'),act=`${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-      const data=prev.filter(x=>x[0]!==dia&&x[0]>=lim).concat(CIT_P.citas.map(x=>[dia,x[0],x[1],x[2],x[3]])).sort((a,b)=>(a[0]+a[1]).localeCompare(b[0]+b[1]));
+      const nuevasAsg=new Set(CIT_P.citas.map(x=>x[2]).filter(Boolean)),stamp=Date.now();
+      // una asignación reprogramada en DeltaX reemplaza su cita anterior (no quedan dos citas para el mismo viaje)
+      const data=prev.filter(x=>x[0]!==dia&&x[0]>=lim&&!(x[3]&&nuevasAsg.has(x[3]))).concat(CIT_P.citas.map(x=>[dia,x[0],x[1],x[2],x[3],stamp])).sort((a,b)=>(a[0]+a[1]).localeCompare(b[0]+b[1]));
       await setDoc(ref,{actualizado:act,data:JSON.stringify(data)});CIT_EST[ce]={act,dias:[...new Set(data.map(x=>x[0]))].sort()};renderCitEst();
       $('citMsg').innerHTML=`<b style="color:var(--grn)">${CIT_P.citas.length===1?"Guardada 1 cita":"Guardadas "+CIT_P.citas.length+" citas"} de ${esc(nomC(ce))} para el ${dia.slice(8,10)}/${dia.slice(5,7)}.</b> Ya se ven en Tránsitos T1.`;
       ta.value='';CIT_P=null;if(ce===CENTRO){await cargarCitas();if(VIEW==='t1')render()}}
@@ -1258,7 +1263,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261211w';
+const APP_BUILD='20261211c';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
