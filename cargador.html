@@ -366,8 +366,8 @@ nav.tabs button.on svg{color:#ff5a68}
 <div id="toast"></div>
 <div id="tip"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="centros.js?v=20261206d"></script>
-<script src="engine.js?v=20261206d"></script>
+<script src="centros.js?v=20261210m"></script>
+<script src="engine.js?v=20261210m"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, doc, getDoc, setDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -510,7 +510,7 @@ const VIEWS={
     note:'Días calculados sobre FC Día x3. TOTAL DC = DC Bodega + DC Tránsitos − DC Preventa D+3 (Venta D+3 ÷ FC Día x3). Verde > 4, amarillo 2–4, rojo < 2. Ordenado de menor a mayor.',
     cols:[['Material','MATERIAL','t'],['Descripcion','Descripción','t'],['dcB3','DC BODEGA','n1'],['dcT3','DC TRÁNSITOS','n1'],['dcP3','DC PREVENTA','n1'],['tot3','TOTAL DC','n1',semDC3],['fc3','FC Día x3','n0'],['dProd','DÍAS PROD','n0'],['planta','PLANTA','t']]},
   canal:{title:'VOLUMEN ENTREGADO X CANAL',filter:r=>N(r['FC TOTAL CD'])>0||N(r['Volumen Entregado'])>0,sort:['FC TOTAL CD',-1],
-    note:'% por canal = entregado del canal ÷ Entregado CD (rojo < 20 %, amarillo 20–40 %, verde ≥ 40 %). CD vs FC = Entregado CD ÷ FC MTD (verde ≥ 95 %, amarillo 80–95 %, rojo < 80 %). FC Mes − Entregado = FC Total CD − Entregado CD.',
+    note:'% por canal = entregado del canal ÷ Entregado CD (rojo < 20 %, amarillo 20–40 %, verde ≥ 40 %). CD vs FC = Entregado CD ÷ FC MTD, con corte a ayer como el SL (FC del mes × días hasta ayer ÷ 30) (verde ≥ 95 %, amarillo 80–95 %, rojo < 80 %). FC Mes − Entregado = FC Total CD − Entregado CD.',
     cols:[['Material','Material','t'],['Descripcion','Descripción','t'],['FC TOTAL CD','FC TOTAL CD','n0'],['FC MES','FC MTD','n0'],['Entregado KA','Entregado KA','n0'],['Entregado TAT','Entregado TAT','n0'],['Entregado Socios','Entregado Socios','n0'],['Volumen Entregado','Entregado CD','n0'],['pKA','%_KA','pct',semPct],['pTAT','%_TAT','pct',semPct],['pSoc','%_SOCIOS','pct',semPct],['cdfc','CD vs FC','pct',semCump],['falta','FC Mes − Entregado','n0']],
     total:true}
 };
@@ -571,7 +571,7 @@ function renderView(){
   if(VIEW==='d1')k=[['SKUs con venta',f.length,''],['Cobertura < 4 días',cnt('tot1',4),'r'],['Cobertura 4–6 días',f.filter(r=>r.tot1>=4&&r.tot1<=6).length,'a'],['Cobertura negativa',cnt('tot1',0),'r']];
   if(VIEW==='d3')k=[['SKUs',f.length,''],['TOTAL DC negativo',cnt('tot3',0),'r'],['TOTAL DC < 2',cnt('tot3',2),'a'],['En riesgo sin plan de producción',f.filter(r=>r.planta==='Sin Plan'&&r.tot3<2).length,'a']];
   if(VIEW==='canal'){const s=k=>f.reduce((a,r)=>a+N(r[k]),0),ent=s('Volumen Entregado');
-    k=[['Entregado CD',f0.format(ent),''],[arch?'CD vs FC '+nomMes(CMES).toLowerCase():D&&D.cierre?'CD vs FC '+MESES[D.cierre]:'CD vs FC MTD',f0.format(dv(ent,s('FC MES'))*100)+' %',''],['% KA',f0.format(dv(s('Entregado KA'),ent)*100)+' %',''],['% TAT',f0.format(dv(s('Entregado TAT'),ent)*100)+' %',''],['% Socios',f0.format(dv(s('Entregado Socios'),ent)*100)+' %',''],['FC Mes − Entregado',f0.format(s('FC TOTAL CD')-ent),'a']]}
+    k=[['Entregado CD',f0.format(ent),''],[arch?'CD vs FC '+nomMes(CMES).toLowerCase():D&&D.cierre?'CD vs FC '+MESES[D.cierre]:'CD vs FC MTD'+(()=>{const g=String(D&&D.generado||'');if(!g)return '';const d=new Date(g.slice(0,10)+'T12:00:00');d.setDate(d.getDate()-1);return ' al '+String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')})(),f0.format(dv(ent,s('FC MES'))*100)+' %',''],['% KA',f0.format(dv(s('Entregado KA'),ent)*100)+' %',''],['% TAT',f0.format(dv(s('Entregado TAT'),ent)*100)+' %',''],['% Socios',f0.format(dv(s('Entregado Socios'),ent)*100)+' %',''],['FC Mes − Entregado',f0.format(s('FC TOTAL CD')-ent),'a']]}
   if(VIEW==='rot'){k=kpisRot(f,info);chartsRot(f,info)}
   $('kpis').innerHTML=k.map(([l,v,c,sub])=>`<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${v}</div>${sub?`<div class="s">${sub}</div>`:''}</div>`).join('');
   if(slViejo)$('mesSel').insertAdjacentHTML('beforeend',`<small style="color:#b42318;font-weight:600">El SL publicado es el de ${esc(nomMes(PREV_ENT.mes).toLowerCase())}: este mes aún no tiene entregas cargadas (se muestran en 0). Sube el SL del mes nuevo y publica.</small>`);
@@ -1177,7 +1177,7 @@ function renderCitEst(){const el=$('stCit');if(!el)return;const cs=CODS.filter(c
 async function cargarCitEst(){if(!FB)return;for(const c of CODS){try{const d=await getDoc(doc(FB,CENTROS[c].col,'citas'));if(d.exists()){const b=d.data(),L=JSON.parse(b.data);CIT_EST[c]={act:b.actualizado||'',dias:[...new Set(L.map(x=>x[0]))].sort()}}}catch(e){}}renderCitEst()}
 async function addFiles(list){
   if(typeof XLSX==='undefined'||typeof Engine==='undefined'){msg('No cargó el lector de Excel; recarga la página',true);return}
-  if(Engine.VERSION!=='20261206d'){msg('Tu navegador está usando una versión vieja del motor de cálculo. Recarga la página con Ctrl+F5 y vuelve a subir los archivos.',true);return}
+  if(Engine.VERSION!=='20261210m'){msg('Tu navegador está usando una versión vieja del motor de cálculo. Recarga la página con Ctrl+F5 y vuelve a subir los archivos.',true);return}
   extras.length=0;
   for(const f of list){
     msg('Leyendo '+f.name+'…');
@@ -1257,7 +1257,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261209o';
+const APP_BUILD='20261210m';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();

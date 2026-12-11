@@ -301,8 +301,9 @@
     // se mide contra el mes completo del pronóstico en vez del día 1 del mes nuevo.
     const mesHoy = today.getMonth() + 1, mesFc = fc && extra.mes ? Number(extra.mes) : 0;
     const cierre = mesFc && mesFc !== mesHoy ? mesFc : 0;
-    const day = cierre ? new Date(today.getFullYear() - (cierre > mesHoy ? 1 : 0), cierre, 0).getDate() : today.getDate();
-    const BJ = cierre ? 1 : (day / 31 > 1 ? 1 : day / 30);
+    // El entregado (SL) llega con corte a ayer (D-1): el FC MTD se mide al mismo corte. Hoy 10 → FC de 9 días.
+    const day = cierre ? new Date(today.getFullYear() - (cierre > mesHoy ? 1 : 0), cierre, 0).getDate() : Math.max(1, today.getDate() - 1);
+    const BJ = cierre ? 1 : (today.getDate() <= 1 ? 0 : Math.min(1, (today.getDate() - 1) / 30));
     const semana = weeknum(today);
     const conteOf = {}; master.forEach(m => conteOf[key(m.Material)] = num(m.conte));
     // índices ZEXI
@@ -373,6 +374,6 @@
     return { name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }) };
   }
 
-  const api = { VERSION: '20261206d', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
+  const api = { VERSION: '20261210m', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);
