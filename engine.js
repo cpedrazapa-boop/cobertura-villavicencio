@@ -329,7 +329,8 @@
       const p1 = prev.d1[mat] || {}, p3 = prev.d3[mat] || {};
       const V = p1.tat || 0, W = p1.ka || 0, AV = p1.total || 0, BG = p3.total || 0;
       const zT = zByKey[llave + pre + '40'];
-      const X = zT ? (zT.libre + zT.ctrl + zT.bloq) * Q / 1e5 : 0;
+      // Tránsito: si se cargó el listado de Tránsitos T1 se usa ese (HL en tractomulas); si no, el almacén de tránsito del ZEXI (…40)
+      const X = extra.t1 ? (extra.t1[String(mat)] || 0) : (zT ? (zT.libre + zT.ctrl + zT.bloq) * Q / 1e5 : 0);
       const zC = zByKey[llave + pre + '41'];
       const CAL = zA ? zA.ctrl * Q / 1e5 : 0, BLQ = zA ? zA.bloq * Q / 1e5 : 0;
       const CALLE = zC ? (zC.libre + zC.ctrl + zC.bloq) * Q / 1e5 : 0;
@@ -365,7 +366,7 @@
       return COLUMNS.map(c => { const x = v[c]; return typeof x === 'number' ? Math.round(x * 100) / 100 : (x == null ? null : x); });
     });
     const matched = master.filter(m => zByKey[key(m.Material) + CENTRO + CENTRO.replace(/\D/g, '') + '01']).length;
-    return { columns: COLUMNS, rows, dia: day, cierre: cierre || null, semana, centro: CENTRO, clientes: prev.clientes || null, d1day: prev.d1day || null, dias: prev.dias || null, stats: { zexi: zexiRows.length, tms: tmsRows.length, prevD1: Object.keys(prev.d1).length, prevD3: Object.keys(prev.d3).length, skusConZexi: matched } };
+    return { columns: COLUMNS, rows, dia: day, cierre: cierre || null, tranFuente: extra.t1 ? 'T1' : 'ZEXI', semana, centro: CENTRO, clientes: prev.clientes || null, d1day: prev.d1day || null, dias: prev.dias || null, stats: { zexi: zexiRows.length, tms: tmsRows.length, prevD1: Object.keys(prev.d1).length, prevD3: Object.keys(prev.d3).length, skusConZexi: matched } };
   }
 
   /* Elige la hoja correcta dentro de un libro (por nombre, o la primera) */
@@ -374,6 +375,6 @@
     return { name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }) };
   }
 
-  const api = { VERSION: '20261210m', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
+  const api = { VERSION: '20261211t', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);

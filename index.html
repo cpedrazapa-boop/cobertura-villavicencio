@@ -366,8 +366,8 @@ nav.tabs button.on svg{color:#ff5a68}
 <div id="toast"></div>
 <div id="tip"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="centros.js?v=20261210m"></script>
-<script src="engine.js?v=20261210m"></script>
+<script src="centros.js?v=20261211t"></script>
+<script src="engine.js?v=20261211t"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, doc, getDoc, setDoc, onSnapshot, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -411,7 +411,7 @@ async function loadChunks(meta){
   await cargarT1();
   CLIENTES=null;
   if(meta.kchunks){try{const ks=await Promise.all(Array.from({length:meta.kchunks},(_,i)=>getDoc(doc(FB,COL,'k'+i))));CLIENTES={};for(const k of ks){const b=k.exists()?k.data():null;if(b&&b.version===meta.version)Object.assign(CLIENTES,JSON.parse(b.data))}}catch(e){CLIENTES=null}}
-  setData({columns:meta.columns,rows:all,d1day:meta.d1day||null,dias:meta.dias||null,dia:meta.dia||null,cierre:meta.cierre||null,capacidad:meta.capacidad||null,semana:meta.semana,centro:meta.centro,generado:meta.generado},meta.por?'por '+meta.por:'');
+  setData({columns:meta.columns,rows:all,d1day:meta.d1day||null,dias:meta.dias||null,dia:meta.dia||null,cierre:meta.cierre||null,tranFuente:meta.tranFuente||null,capacidad:meta.capacidad||null,semana:meta.semana,centro:meta.centro,generado:meta.generado},meta.por?'por '+meta.por:'');
   cargarMeses().then(()=>{if(VIEW==='canal')render()});
   return true;
 }
@@ -657,7 +657,7 @@ function renderSku(){
   const sem=(fn,v)=>({'c-r':'r','c-y':'a','c-g':'g'}[fn(v)]||'');
   $('kpis').innerHTML=[
     ['Inventario en piso',f0.format(N(r['Inv. Piso']))+' HL','',`${N(r.presentacio)?f0.format(N(r.Existencia)/N(r.presentacio))+' '+esc(r.UM):f0.format(N(r.Existencia))+' unidades'} en bodega`],
-    ['Tránsitos',f0.format(N(r['Inv. Transito']))+' HL','',`TMS: ${f0.format(N(r.TMS))} HL${r['Fecha Arribo TMS']?' · llega '+esc(r['Fecha Arribo TMS']):''}`],
+    ['Tránsitos',f0.format(N(r['Inv. Transito']))+' HL','',`${D&&D.tranFuente==='T1'?'Tractomulas T1':'Alm. '+PRE+'40 (ZEXI)'} · TMS: ${f0.format(N(r.TMS))} HL${r['Fecha Arribo TMS']?' · llega '+esc(r['Fecha Arribo TMS']):''}`],
     ['FC día',f1.format(N(r['FC Dia']))+' HL','',`FC mes ${f0.format(N(r['FC TOTAL CD']))} HL`],
     ['Cobertura D+1',f1.format(r.tot1)+' días',sem(semDC,r.tot1),'bodega + tránsitos − preventa'],
     ['Cobertura D+3',f1.format(r.tot3),sem(semDC3,r.tot3),'en bloques de FC día ×3'],
@@ -720,6 +720,7 @@ function miniTable(items,cap){
     `<tr><td><b>Total</b></td><td><b>${f0.format(tot)}</b></td><td>100 %</td><td><b>${isNaN(cap)?"—":f1.format(tot/cap*100)+" %"}</b></td><td>${items.reduce((a,i)=>a+i.n,0)}</td></tr></table>`;
 }
 let OCU_SORT=['bod',1];
+const TRAN_TXT=()=>D&&D.tranFuente==='T1'?'listado de Tránsitos T1':'alm. '+PRE+'40 del ZEXI';
 function renderOcu(){
   const f=filtered(),cap=capacidad(),s=k=>f.reduce((a,r)=>a+N(r[k]),0);
   const piso=s('Inv. Piso'),cal=s('Inv. Calidad'),blq=s('Inv. Bloqueo'),tra=s('Inv. Transito'),calle=s('Inv. Calle');
@@ -755,7 +756,7 @@ function renderOcu(){
   document.querySelectorAll('[data-oabc]').forEach(b=>b.onclick=()=>{$('fAbc').value=b.dataset.oabc;render()});
   document.querySelectorAll('[data-osort]').forEach(h=>h.onclick=()=>{const k=h.dataset.osort;OCU_SORT=OCU_SORT[0]===k?[k,-OCU_SORT[1]]:[k,1];render()});
   copyData={h:OC.map(c=>c[1]),r:TL.map(x=>[x.Material,x.Descripcion,x.Marca,x.tipo,x.ABC,...['piso','cal','blq','bod'].map(k=>Math.round(x[k]*100)/100),Math.round(x.pct*10000)/100,Math.round(x.tra*100)/100,Math.round(x.calle*100)/100,Math.round(x.fc)])};
-  $('foot').textContent=`Capacidad de la bodega: ${f0.format(cap)} HL. Ocupación PT piso = (piso + calidad + bloqueo) ÷ capacidad. Ocupación + tránsitos suma el almacén de tránsito (${PRE}40). PT en calle = almacén ${PRE}41. Con filtros, los valores son solo de los SKUs filtrados.`;
+  $('foot').textContent=`Capacidad de la bodega: ${f0.format(cap)} HL. Ocupación PT piso = (piso + calidad + bloqueo) ÷ capacidad. Ocupación + tránsitos suma el tránsito (${TRAN_TXT()}). PT en calle = almacén ${PRE}41. Con filtros, los valores son solo de los SKUs filtrados.`;
 }
 let NOMBRES=null,nombresPidiendo=false;
 async function cargarNombres(){
@@ -1077,14 +1078,14 @@ function renderPrev(){
    <div class="card viz"><h4>Preventa por marca</h4><div class="cs">HL de las fechas elegidas.</div><div class="hb">${ml.map(([k,v])=>`<div class="lab" style="cursor:default">${esc(k)}</div><div class="trk" style="width:${v/mxM*100}%"><span style="flex:1;background:var(--soc)" data-tip="${esc(k)}<br>${f0.format(v)} HL"></span></div><div class="val">${f0.format(v)} HL · ${f0.format(dv(v,tot)*100)} %</div>`).join('')}</div></div>
    ${cliH}
    <div class="card full"><div class="ch">PREVENTA${CANL?' '+CANL:''} POR SKU Y FECHA · ¿ALCANZA EL INVENTARIO?</div>
-     <div class="cs" style="padding:8px 12px 0">Se va sumando la preventa${CANL?' de '+CANL:''} fecha por fecha contra el inventario libre en bodega${CANL?' (con el filtro de canal, el inventario se compara solo contra la preventa de ese canal)':''}; en amarillo, desde cuándo se necesita el tránsito (alm. ${PRE}40 + TMS); en rojo, desde cuándo no alcanza ni con el tránsito.</div>
+     <div class="cs" style="padding:8px 12px 0">Se va sumando la preventa${CANL?' de '+CANL:''} fecha por fecha contra el inventario libre en bodega${CANL?' (con el filtro de canal, el inventario se compara solo contra la preventa de ese canal)':''}; en amarillo, desde cuándo se necesita el tránsito (${TRAN_TXT()} + TMS); en rojo, desde cuándo no alcanza ni con el tránsito.</div>
      <div class="tscroll" style="max-height:620px"><table class="tt"><thead><tr><th class="t">Material</th><th class="t">Descripción</th>${sel.map(f=>`<th title="${fRel(f)}">${fLab(f)}</th>`).join('')}<th>Total</th><th>Bodega</th><th>Tránsito</th><th>Saldo</th><th class="t">Estado</th></tr></thead><tbody>
      ${L.map(x=>`<tr><td class="t">${esc(x.m)}</td><td class="t" title="${esc(x.d)}">${esc(x.d)}</td>${sel.map((f,i)=>cell(x,i)).join('')}<td><b>${f1.format(x.tot)}</b></td><td>${f1.format(x.bod)}</td><td>${x.tr?f1.format(x.tr):'—'}</td><td class="${x.sal<0?'p-r':''}">${f1.format(x.sal)}</td><td class="t">${tag(x)}</td></tr>`).join('')}
      <tr class="tot"><td class="t">Total</td><td class="t">${L.length} SKUs</td>${sel.map((f,i)=>`<td>${f0.format(L.reduce((a,x)=>a+x.v[i],0))}</td>`).join('')}<td>${f0.format(tot)}</td><td>${f0.format(L.reduce((a,x)=>a+x.bod,0))}</td><td>${f0.format(L.reduce((a,x)=>a+x.tr,0))}</td><td></td><td></td></tr></tbody></table></div></div>`;
   document.querySelectorAll('[data-pcan]').forEach(b=>b.onclick=()=>{PF_CAN=b.dataset.pcan;renderPrev()});
   document.querySelectorAll('[data-pf]').forEach(b=>b.onclick=()=>{const f=b.dataset.pf;if(f==='*'){PF_SEL=PF_SEL.size===todas.length?new Set(fut.length?fut:todas):new Set(todas)}else{if(PF_SEL.has(f)){if(PF_SEL.size>1)PF_SEL.delete(f)}else PF_SEL.add(f)}renderPrev()});
   copyData={h:['Material','Descripción',...sel,'Total','Bodega','Tránsito','Saldo','Estado'],r:L.map(x=>[x.m,x.d,...x.v.map(v=>Math.round(v*100)/100),Math.round(x.tot*100)/100,Math.round(x.bod*100)/100,Math.round(x.tr*100)/100,Math.round(x.sal*100)/100,x.est===2?'Falta desde '+sel[x.iT]:x.est===1?'Usa tránsito desde '+sel[x.iB]:'Alcanza'])};
-  $('foot').textContent=`Preventa cargada ${PREVF.cargado||''}. HL de preventa por fecha de entrega del archivo de surtido (ZCP1 = TAT, ZCP6 = KA). Bodega = inventario libre en alm. ${PRE}01; tránsito = alm. ${PRE}40 + TMS.`;
+  $('foot').textContent=`Preventa cargada ${PREVF.cargado||''}. HL de preventa por fecha de entrega del archivo de surtido (ZCP1 = TAT, ZCP6 = KA). Bodega = inventario libre en alm. ${PRE}01; tránsito = ${TRAN_TXT()} + TMS.`;
 }
 function layout(){try{if(VIEW!=='canal')$('mesSel').innerHTML=''}catch(e){}
   const sku=VIEW==='sku';
@@ -1177,7 +1178,7 @@ function renderCitEst(){const el=$('stCit');if(!el)return;const cs=CODS.filter(c
 async function cargarCitEst(){if(!FB)return;for(const c of CODS){try{const d=await getDoc(doc(FB,CENTROS[c].col,'citas'));if(d.exists()){const b=d.data(),L=JSON.parse(b.data);CIT_EST[c]={act:b.actualizado||'',dias:[...new Set(L.map(x=>x[0]))].sort()}}}catch(e){}}renderCitEst()}
 async function addFiles(list){
   if(typeof XLSX==='undefined'||typeof Engine==='undefined'){msg('No cargó el lector de Excel; recarga la página',true);return}
-  if(Engine.VERSION!=='20261210m'){msg('Tu navegador está usando una versión vieja del motor de cálculo. Recarga la página con Ctrl+F5 y vuelve a subir los archivos.',true);return}
+  if(Engine.VERSION!=='20261211t'){msg('Tu navegador está usando una versión vieja del motor de cálculo. Recarga la página con Ctrl+F5 y vuelve a subir los archivos.',true);return}
   extras.length=0;
   for(const f of list){
     msg('Leyendo '+f.name+'…');
@@ -1257,7 +1258,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261210m';
+const APP_BUILD='20261211t';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
@@ -1276,10 +1277,12 @@ async function preview(){
     const canal=files.sl2&&files.sl2.data.canal?files.sl2.data.canal[c]||null:(SL_GUARDADO.sl2[c]?SL_GUARDADO.sl2[c].data:null);
     const fc=files.fc?(files.fc.data.fc[c]||null):(FC_GUARDADO[c]?FC_GUARDADO[c].fc:null);
     const mes=files.fc?files.fc.data.mes:(FC_GUARDADO[c]?FC_GUARDADO[c].mes:null);
-    let r=Engine.compute(MASTER,files.zexi.data,files.tms?files.tms.data:[],prev,today,c,{sl,canal,fc,mes});
+    // Tránsitos: del listado T1 (HL por SKU) cuando se carga; el almacén …40 del ZEXI solo si no hay T1
+    let t1map=null;if(files.t1){const MM={};MASTER.forEach(m=>MM[String(m.Material)]=m);t1map={};files.t1.data.filter(x=>x.ce===c).forEach(x=>{const m=MM[x.mat],q=m?(+m.conte||0):0;t1map[String(x.mat)]=(t1map[String(x.mat)]||0)+x.cant*q/1e5})}
+    let r=Engine.compute(MASTER,files.zexi.data,files.tms?files.tms.data:[],prev,today,c,{sl,canal,fc,mes,t1:t1map});
     // Mes nuevo con el SL del mes pasado: si lo entregado es igual al cierre guardado del mes anterior, ese SL es viejo y el mes arranca en 0.
     {const a=ARCH_PREV[c],ie=r.columns.indexOf('Volumen Entregado'),ent=r.rows.reduce((x,row)=>x+(+row[ie]||0),0);
-     if(!r.cierre&&a&&a.ent>0&&ent>0&&Math.abs(ent-a.ent)<=a.ent*0.003){r=Engine.compute(MASTER,files.zexi.data,files.tms?files.tms.data:[],prev,today,c,{sl:{},canal:{},fc,mes});r.slViejo=a.mes;slViejo.push(nomC(c))}}
+     if(!r.cierre&&a&&a.ent>0&&ent>0&&Math.abs(ent-a.ent)<=a.ent*0.003){r=Engine.compute(MASTER,files.zexi.data,files.tms?files.tms.data:[],prev,today,c,{sl:{},canal:{},fc,mes,t1:t1map});r.slViejo=a.mes;slViejo.push(nomC(c))}}
     r.generado=gen;const inp=document.querySelector(`#cenTbl input[data-cap="${c}"]`);r.capacidad=N(inp&&inp.value)||CENTROS[c].cap||null;
     if(files.t1){const MM={};MASTER.forEach(m=>MM[String(m.Material)]=m);r.t1=files.t1.data.filter(x=>x.ce===c).map(x=>{const m=MM[x.mat],q=m?(+m.conte||0):0;return [x.mat,x.fecha,x.cant,Math.round(x.cant*q/1e3)/100,x.origen,x.placa,x.entrega]})}
     r.mkt=mktDe(files.zexi.data,c);
@@ -1292,7 +1295,7 @@ async function preview(){
   if(pending[CENTRO]&&pending[CENTRO].mkt)MKT={cargado:'vista previa',data:pending[CENTRO].mkt};
   PREVF=pending[CENTRO]&&pending[CENTRO].prevf?Object.assign({cargado:'vista previa'},pending[CENTRO].prevf):PREVF;PF_SEL=null;
   if(pending[CENTRO]){CLIENTES=conNombres(pending[CENTRO].clientes)||null;setData(pending[CENTRO],'vista previa sin publicar');$('stale').innerHTML='<span class="badge">Vista previa</span>'}
-  msg(`Listo para publicar: ${Object.keys(pending).map(nomC).join(' y ')}. Estás viendo ${nomC(CENTRO)}; revisa y publica.`+(solo?' (Preventa en formato del Excel: solo se publica este centro.)':'')+(slViejo.length?` Ojo: el SL cargado en ${slViejo.join(' y ')} es el de ${nomMes(Object.values(ARCH_PREV)[0].mes).toLowerCase()} (igual al cierre guardado), así que este mes arranca con entregado en 0 hasta que subas el SL del mes nuevo.`:''));
+  msg(`Listo para publicar: ${Object.keys(pending).map(nomC).join(' y ')}. Estás viendo ${nomC(CENTRO)}; revisa y publica.`+(solo?' (Preventa en formato del Excel: solo se publica este centro.)':'')+(!files.t1?' Sin listado de Tránsitos T1: el tránsito se toma del almacén …40 del ZEXI; sube el T1 para usar las tractomulas.':'')+(slViejo.length?` Ojo: el SL cargado en ${slViejo.join(' y ')} es el de ${nomMes(Object.values(ARCH_PREV)[0].mes).toLowerCase()} (igual al cierre guardado), así que este mes arranca con entregado en 0 hasta que subas el SL del mes nuevo.`:''));
   $('bPub').disabled=!(FB&&puedeEditar());
   if(!FB)msg('Vista previa local: falta configurar Firebase para poder publicar.',true);
   else if(!USER)msg('Entra con tu correo y contraseña para publicar.',true);
@@ -1347,7 +1350,7 @@ $('bPub').onclick=async()=>{
         if(guardar&&data.length){batch.set(aref,{mes:mk,cargado:P.generado,cierre:!!P.cierre,ent,data:JSON.stringify(data)});
           let lista=[];try{const e=await getDoc(doc(FB,col,'meses'));if(e.exists())lista=e.data().lista||[]}catch(e){}
           if(!lista.includes(mk)){lista.push(mk);lista.sort()}batch.set(doc(FB,col,'meses'),{lista});tsoMsg.push(`${nomC(c)}: entregado de ${nomMes(mk).toLowerCase()} guardado`)}}catch(e){}
-      batch.set(doc(FB,col,'meta'),{version,chunks:n,kchunks:kc.length,d1day:P.d1day||null,dias:P.dias||null,dia:P.dia||null,cierre:P.cierre||null,capacidad:P.capacidad||null,columns:P.columns,semana:P.semana,centro:c,generado:P.generado,por:USER.displayName||USER.email,stats:P.stats});
+      batch.set(doc(FB,col,'meta'),{version,chunks:n,kchunks:kc.length,d1day:P.d1day||null,dias:P.dias||null,dia:P.dia||null,cierre:P.cierre||null,tranFuente:P.tranFuente||null,capacidad:P.capacidad||null,columns:P.columns,semana:P.semana,centro:c,generado:P.generado,por:USER.displayName||USER.email,stats:P.stats});
       await batch.commit();ok.push(nomC(c));
     }catch(e){bad.push(nomC(c)+(e&&e.code==='permission-denied'?' (Firebase no dejó guardar: revisa que las reglas incluyan '+col+')':' ('+(e.code||e.message||e)+')'))}
   }
