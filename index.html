@@ -412,7 +412,7 @@ async function loadChunks(meta){
   EXTRA_OK=false;CLIENTES=null;
   const extra=(async()=>{const tareas=[cargarT1()];
   if(meta.kchunks)tareas.push((async()=>{try{const ks=await Promise.all(Array.from({length:meta.kchunks},(_,i)=>getDoc(doc(FB,COL,'k'+i))));CLIENTES={};for(const k of ks){const b=k.exists()?k.data():null;if(b&&b.version===meta.version)Object.assign(CLIENTES,JSON.parse(b.data))}}catch(e){CLIENTES=null}})());
-  await Promise.all(tareas);EXTRA_OK=true;if(D&&['t1','prev','mkt','sku','canal'].includes(VIEW))render()})();
+  await Promise.all(tareas);EXTRA_OK=true;if(D&&['t1','prev','mkt','sku','canal','inicio'].includes(VIEW))render()})();
   setData({columns:meta.columns,rows:all,d1day:meta.d1day||null,dias:meta.dias||null,dia:meta.dia||null,cierre:meta.cierre||null,tranFuente:meta.tranFuente||null,capacidad:meta.capacidad||null,semana:meta.semana,centro:meta.centro,generado:meta.generado},meta.por?'por '+meta.por:'');
   cargarMeses().then(()=>{if(VIEW==='canal')render()});
   return true;
@@ -904,6 +904,8 @@ async function renderInicio(){
   const hoy=fechaDatos(),fechaTxt=new Date(hoy+'T12:00:00').toLocaleDateString('es-CO',{weekday:'long',day:'numeric',month:'long'});
   const lstR=riesgo.map(r=>{const c=r.tot1<0?'r':r.tot1<2?'r':r.tot1<4?'a':'g';return `<tr data-sku="${esc(r.Material)}"><td><span class="nm">${esc(r.Descripcion)}</span><span class="sb">${esc(r.Material)} · FC ${f1.format(N(r['FC Dia']))} HL/día${N(r.TMS)>0?' · TMS '+f0.format(N(r.TMS))+' HL':''}</span></td><td class="n">${f0.format(N(r['Inv. Piso']))} HL</td><td class="n"><span class="pl ${c}">${f1.format(r.tot1)} días</span></td></tr>`}).join('');
   const lstQ=quieto.map(r=>`<tr data-sku="${esc(r.Material)}"><td><span class="nm">${esc(r.Descripcion)}</span><span class="sb">${esc(r.Material)} · ${r.rot==='Sin movimiento'?'sin entregas en el mes':f0.format(r.hlDia*10)/10+' HL/día'}</span></td><td class="n">${f0.format(r.inv)} HL</td><td class="n"><span class="pl ${r.rot==='Sin movimiento'?'r':'a'}">${r.rot==='Sin movimiento'?'Sin mov.':fmt.dias(r.dInv)+' días'}</span></td></tr>`).join('');
+  const camT=camionesT1(),hlT1=camT.reduce((a,c)=>a+c.hl,0),hoyT=hoyISO(),camHoy=camT.filter(c=>c.cita&&c.cita[0]===hoyT),hlHoy=camHoy.reduce((a,c)=>a+c.hl,0);
+  const lstT1=camT.slice(0,6).map(c=>{const n=Object.keys(c.sk).length;return `<tr data-go="t1" style="cursor:pointer"><td><span class="nm">${esc(c.pl)} · ${esc(c.desc[c.d0]||'')}${n>1?` <span style="color:var(--mute);font-weight:400">+${n-1} SKU${n>2?'s':''}</span>`:''}</span><span class="sb">${esc(planta(c.o))} · salió ${c.f.slice(8,10)}/${c.f.slice(5,7)}</span></td><td class="n">${f0.format(c.hl)} HL</td><td class="n">${c.vencida?citaTxt(c.cita).replace('class="cita','class="cita venc').replace('">','">Vencida · '):citaTxt(c.cita)}</td></tr>`}).join('');
   const lstT=tms.map(r=>`<tr data-sku="${esc(r.Material)}"><td><span class="nm">${esc(r.Descripcion)}</span><span class="sb">${esc(r.Material)}</span></td><td class="n">${f0.format(N(r.TMS))} HL</td><td class="n"><span class="pl g">${r['Fecha Arribo TMS']?esc(String(r['Fecha Arribo TMS']).slice(5).split('-').reverse().join('/')):'—'}</span></td></tr>`).join('');
   const card=(id,l,v,sub)=>`<div class="hk" id="${id}"><div class="l">${l}</div><div class="row"><div class="v">${v}</div><svg class="spk"></svg></div><div class="row"><span class="s">${sub}</span><span class="dl nt">…</span></div></div>`;
   $('charts').innerHTML=`<div class="home" style="grid-column:1/-1">
@@ -920,7 +922,7 @@ async function renderInicio(){
        <div class="lg2"><span><i style="background:#2a78d6"></i>Piso ${now.ocu==null?'—':f0.format(now.ocu*100)+' %'}</span><span><i style="background:#b5d4f4"></i>Con tránsitos ${now.ocuT==null?'—':f0.format(now.ocuT*100)+' %'}</span></div></div>
      <div class="hc"><h4>SKU baja cobertura</h4><div class="cs">Menos de 2 días de cobertura D+1 (bodega + tránsitos − preventa de mañana) y FC de 5 HL/día o más, ordenados por mayor FC.${bajaCob.length>6?` Se muestran los 6 de mayor FC de <b>${bajaCob.length}</b>.`:''}</div><table class="lst">${lstR||'<tr><td>Ningún SKU de 5 HL/día o más está por debajo de 2 días de cobertura.</td></tr>'}</table></div></div>
    <div class="hg3"><div class="hc"><h4>SKU con sobre stock</h4><div class="cs">Más HL en bodega con baja rotación o sin entregas en el mes.</div><table class="lst">${lstQ||'<tr><td>Ningún SKU con sobre stock.</td></tr>'}</table></div>
-     <div class="hc"><h4>Próximas llegadas (TMS)</h4><div class="cs">Producto en camino al CD, por fecha de arribo.</div><table class="lst">${lstT||'<tr><td>No hay envíos de TMS en la última carga.</td></tr>'}</table></div></div>
+     <div class="hc"><h4>Tránsitos del día (T1)</h4><div class="cs">${camT.length?`<b>${f0.format(hlT1)} HL</b> en ${camT.length} tractomulas del listado de tránsitos${CITAS&&CITAS.data&&CITAS.data.length?` · <b>${f0.format(hlHoy)} HL</b> con cita hoy (${camHoy.length})`:''}. Ordenadas por cita de DeltaX.`:'Tractomulas en camino al CD (listado T1).'}</div><table class="lst">${lstT1||(EXTRA_OK?'<tr><td>No hay tránsitos T1 cargados en la última publicación.</td></tr>':'<tr><td>Cargando…</td></tr>')}</table>${camT.length>6?`<div class="cs" style="margin-top:8px"><a href="#t1" data-go="t1" style="color:#c8102e;font-weight:600">Ver las ${camT.length} tractomulas →</a></div>`:''}</div></div>
   </div>`;
   $('charts').querySelectorAll('[data-go]').forEach(c=>c.onclick=()=>{VIEW=c.dataset.go;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.v===VIEW));try{history.replaceState(null,'','#'+VIEW)}catch(e){};render()});
   copyData={h:['SKU','Descripción','Inv. piso HL','Cobertura D+1'],r:riesgo.map(r=>[r.Material,r.Descripcion,Math.round(N(r['Inv. Piso'])),Math.round(r.tot1*10)/10])};
@@ -946,6 +948,14 @@ const hoyISO=(o=0)=>{const d=new Date();d.setDate(d.getDate()+o);return d.getFul
 const DSEM=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 function citaTxt(c){if(!c)return '<span class="cita no">Sin cita</span>';const d=new Date(c[0]+'T12:00:00'),cl=c[0]===hoyISO()?'hoy':c[0]===hoyISO(1)?'man':'',et=c[0]===hoyISO()?'Hoy':c[0]===hoyISO(1)?'Mañana':DSEM[d.getDay()]+' '+c[0].slice(8,10)+'/'+c[0].slice(5,7);return `<span class="cita ${cl}" title="Nro. de asignación ${esc(c[3]||'—')}${c[4]?' · '+esc(c[4]):''}">${et} · ${esc(c[1])}</span>`}
 async function cargarT1(){T1=null;await Promise.all([cargarCitas(),cargarMkt(),cargarPrevF(),(async()=>{if(!FB)return;try{const d=await getDoc(doc(FB,COL,'t1'));if(d.exists()){const b=d.data();T1={cargado:b.cargado,data:JSON.parse(b.data)}}}catch(e){}})()])}
+// Tractomulas del listado T1 con su cita vigente de DeltaX (para el resumen)
+function camionesT1(){
+  if(!T1||!T1.data)return [];const RM={};rows.forEach(r=>RM[String(r.Material)]=r);const camion={};
+  T1.data.forEach(x=>{const r=RM[String(x[0])],c=camion[x[5]]||(camion[x[5]]={pl:x[5],f:x[1],o:x[4],hl:0,sk:{}});c.hl+=x[3];c.sk[x[0]]=(c.sk[x[0]]||0)+x[3];if(!c.d0||c.sk[x[0]]>c.sk[c.d0])c.d0=x[0];c.desc=c.desc||{};c.desc[x[0]]=r?r.Descripcion:String(x[0]);if(x[1]<c.f)c.f=x[1]});
+  const CI=(CITAS&&CITAS.data)||[],porAsg={};CI.forEach(x=>{if(!x[3])return;const o=porAsg[x[3]];if(!o||(+x[5]||0)>(+o[5]||0)||((+x[5]||0)===(+o[5]||0)&&(x[0]+x[1])>(o[0]+o[1])))porAsg[x[3]]=x});
+  const CIv=CI.filter(x=>!x[3]||porAsg[x[3]]===x),hoyC=hoyISO();
+  return Object.values(camion).map(c=>{const L=CIv.filter(x=>x[2]===c.pl&&x[0]>=c.f).sort((a,b)=>(a[0]+a[1]).localeCompare(b[0]+b[1]));const fut=L.filter(x=>x[0]>=hoyC);c.cita=fut[0]||L[L.length-1]||null;c.vencida=!!(c.cita&&c.cita[0]<hoyC);return c})
+    .sort((a,b)=>(a.cita?0:1)-(b.cita?0:1)||(a.cita&&b.cita?(a.cita[0]+a.cita[1]).localeCompare(b.cita[0]+b.cita[1]):0)||a.f.localeCompare(b.f)||b.hl-a.hl)}
 function renderT1(){
   $('kpis').innerHTML='';
   if(!T1||!T1.data||!T1.data.length){$('charts').innerHTML='<div class="card full empty" style="grid-column:1/-1">No hay tránsitos T1 cargados para este centro. Súbelos desde el cargador con el listado de tránsitos intercompañías de SAP.</div>';$('foot').textContent='';return}
@@ -1272,7 +1282,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261211r';
+const APP_BUILD='20261215t';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
