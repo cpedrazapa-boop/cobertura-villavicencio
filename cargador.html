@@ -224,6 +224,20 @@ button.pri{background:var(--brand);border-color:var(--brand)}button.pri:hover{ba
 @media (prefers-color-scheme:dark){:root{--bg:#0b1119;--card:#121a25;--line:#223042;--sh:0 1px 2px rgba(0,0,0,.3)}}
 body{background:var(--bg)}
 .app{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:100vh}
+/* Modo presentación */
+body.pres .app{grid-template-columns:minmax(0,1fr)}body.pres .side,body.pres .bar,body.pres #upd,body.pres #stale,body.pres #presBtn{display:none!important}
+body.pres .main{zoom:1.12;padding-bottom:90px}body.pres .ph{padding-top:22px}
+.presnav{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9000;display:none;align-items:center;gap:6px;background:rgba(13,23,38,.92);color:#e8eef7;border-radius:999px;padding:6px 8px;box-shadow:0 10px 30px rgba(0,0,0,.3);font-size:13px;backdrop-filter:blur(6px)}
+body.pres .presnav{display:flex}.presnav button{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;padding:6px 10px;border-radius:999px}.presnav button:hover{background:rgba(255,255,255,.12)}
+.presnav .pv{padding:0 8px;white-space:nowrap}.presnav .pv b{color:#fff}.presnav .dots{display:flex;gap:4px;margin:0 4px}.presnav .dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.3)}.presnav .dots i.on{background:#ff5a68}
+#presBtn{display:inline-flex;align-items:center;gap:6px;border:0;background:#c8102e;color:#fff;font:inherit;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:999px;cursor:pointer;box-shadow:0 4px 12px rgba(200,16,46,.25)}#presBtn:hover{filter:brightness(1.08)}
+/* Qué atender hoy */
+.hat{margin-top:14px;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:#ff8f9a;font-weight:700}
+.hal{margin:6px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}.hal li{display:flex;gap:10px;align-items:baseline;font-size:14px;color:#dbe4f0;cursor:pointer}.hal li:hover{color:#fff}
+.hal li b{color:#fff}.hal li .n{flex:none;width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;font-size:11.5px;font-weight:700;background:rgba(255,255,255,.12);color:#fff;transform:translateY(-1px)}
+/* Esqueleto de carga */
+.skel{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.skel i{display:block;height:110px;border-radius:14px;background:linear-gradient(90deg,var(--line) 0%,rgba(0,0,0,.03) 40%,var(--line) 80%);background-size:300% 100%;animation:sk 1.2s ease-in-out infinite;opacity:.7}.skel i.w{grid-column:1/-1;height:260px}
+@keyframes sk{0%{background-position:100% 0}100%{background-position:0 0}}
 .side{position:sticky;top:0;height:100vh;overflow:auto;background:linear-gradient(185deg,var(--side) 0%,var(--side2) 100%);color:#c3cedc;padding:22px 14px 16px;display:flex;flex-direction:column;gap:4px;box-sizing:border-box}
 .brand{display:flex;gap:12px;align-items:center;padding:2px 8px 18px;border-bottom:1px solid rgba(255,255,255,.07);margin-bottom:12px}
 .logo{width:40px;height:40px;border-radius:11px;background:linear-gradient(135deg,var(--gold),#ffdb4d);display:grid;place-items:center;color:#0d1726;flex:none;box-shadow:0 4px 14px rgba(242,194,0,.25)}
@@ -313,8 +327,9 @@ nav.tabs button.on svg{color:#ff5a68}
 </nav>
   <div class="sfoot"><a id="pubLink" href="index.html">Ver la página pública →</a><br>Modo cargador</div>
 </aside>
+<div class="presnav" id="presNav"><button data-pn="-1" title="Anterior (←)">◀</button><span class="pv" id="presTxt"></span><span class="dots" id="presDots"></span><button data-pn="1" title="Siguiente (→)">▶</button><button data-pn="x" title="Salir (Esc)">✕</button></div>
 <main class="main" id="mainEl">
-  <div class="ph"><div><div class="eyebrow" id="h1">Cobertura de Inventarios</div><h2 id="vt"></h2><div class="vd" id="vd"></div></div><div class="phr"><span id="sub">Cargando…</span><span id="stale"></span></div></div>
+  <div class="ph"><div><div class="eyebrow" id="h1">Cobertura de Inventarios</div><h2 id="vt"></h2><div class="vd" id="vd"></div></div><div class="phr"><button id="presBtn" title="Pantalla completa para reuniones: pasa entre las vistas con las flechas del teclado"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Presentar</button><span id="sub">Cargando…</span><span id="stale"></span></div></div>
 <section id="upd">
   <h3>Actualizar datos para todos</h3>
   <p>Entra con el correo y la contraseña de cargador y sube los archivos del día tal como salen (con los dos CD). La página calcula la pestaña Data de cada centro con las mismas fórmulas del Excel y, al publicar, se actualizan Villavicencio y Yopal al mismo tiempo.</p>
@@ -907,9 +922,15 @@ async function renderInicio(){
   const camT=camionesT1(),hlT1=camT.reduce((a,c)=>a+c.hl,0),hoyT=hoyISO(),camHoy=camT.filter(c=>c.cita&&c.cita[0]===hoyT),hlHoy=camHoy.reduce((a,c)=>a+c.hl,0);
   const lstT1=camT.slice(0,6).map(c=>{const n=Object.keys(c.sk).length;return `<tr data-go="t1" style="cursor:pointer"><td><span class="nm">${esc(c.pl)} · ${esc(c.desc[c.d0]||'')}${n>1?` <span style="color:var(--mute);font-weight:400">+${n-1} SKU${n>2?'s':''}</span>`:''}</span><span class="sb">${esc(planta(c.o))} · salió ${c.f.slice(8,10)}/${c.f.slice(5,7)}</span></td><td class="n">${f0.format(c.hl)} HL</td><td class="n">${c.vencida?citaTxt(c.cita).replace('class="cita','class="cita venc').replace('">','">Vencida · '):citaTxt(c.cita)}</td></tr>`}).join('');
   const lstT=tms.map(r=>`<tr data-sku="${esc(r.Material)}"><td><span class="nm">${esc(r.Descripcion)}</span><span class="sb">${esc(r.Material)}</span></td><td class="n">${f0.format(N(r.TMS))} HL</td><td class="n"><span class="pl g">${r['Fecha Arribo TMS']?esc(String(r['Fecha Arribo TMS']).slice(5).split('-').reverse().join('/')):'—'}</span></td></tr>`).join('');
+  // Qué atender hoy: lo más urgente de cada frente, en una línea
+  const atender=[];
+  if(bajaCob.length){const r=bajaCob[0];atender.push({go:`data-sku="${esc(r.Material)}"`,t:`Reponer <b>${esc(r.Descripcion)}</b>: ${f1.format(r.tot1)} días de cobertura con FC de ${f0.format(N(r['FC Dia']))} HL/día${bajaCob.length>1?` (y ${bajaCob.length-1} SKU${bajaCob.length>2?'s':''} más de alta venta bajo 2 días)`:''}.`})}
+  {const venc=camT.filter(c=>c.vencida);if(venc.length)atender.push({go:'data-go="t1"',t:`<b>${venc.length} tractomula${venc.length>1?'s':''}</b> con cita vencida en DeltaX y todavía en tránsito (${f0.format(venc.reduce((a,c)=>a+c.hl,0))} HL).`});
+   else if(camHoy.length)atender.push({go:'data-go="t1"',t:`<b>${camHoy.length} tractomula${camHoy.length>1?'s':''}</b> con cita hoy: ${f0.format(hlHoy)} HL por recibir.`})}
+  if(quieto.length){const r=quieto[0];atender.push({go:`data-sku="${esc(r.Material)}"`,t:`Mover sobre stock de <b>${esc(r.Descripcion)}</b>: ${f0.format(r.inv)} HL${r.rot==='Sin movimiento'?' sin entregas en el mes':`, ${fmt.dias(r.dInv)} días de inventario`}.`})}
   const card=(id,l,v,sub)=>`<div class="hk" id="${id}"><div class="l">${l}</div><div class="row"><div class="v">${v}</div><svg class="spk"></svg></div><div class="row"><span class="s">${sub}</span><span class="dl nt">…</span></div></div>`;
   $('charts').innerHTML=`<div class="home" style="grid-column:1/-1">
-   <div class="hl"><div><div class="hlt">Hoy · ${esc(fechaTxt)}</div><div class="hls">${fr.join(' · ')}.</div></div>
+   <div class="hl"><div><div class="hlt">Hoy · ${esc(fechaTxt)}</div><div class="hls">${fr.join(' · ')}.</div>${atender.length?`<div class="hat">Qué atender hoy</div><ol class="hal">${atender.map((a,i)=>`<li ${a.go}><span class="n">${i+1}</span><span>${a.t}</span></li>`).join('')}</ol>`:''}</div>
      <div class="hlb"><span class="chipA" data-go="tso"><i style="background:#ff5a68"></i>TSO del día</span><span class="chipA" data-go="d1"><i style="background:#fab219"></i>Cobertura D+1</span><span class="chipA" data-go="rot"><i style="background:#5fd08f"></i>Rotación</span></div></div>
    <div class="hks">
      ${card('k_ocu','Ocupación bodega',now.ocu==null?'—':f0.format(now.ocu*100)+' %',cap?f0.format(cap)+' HL de capacidad':'falta capacidad')}
@@ -1114,9 +1135,27 @@ function layout(){try{if(VIEW!=='canal')$('mesSel').innerHTML=''}catch(e){}
   if(VIEW!=='rot'&&VIEW!=='ocu'&&VIEW!=='tso'&&VIEW!=='inicio'&&VIEW!=='t1'&&VIEW!=='mkt'&&VIEW!=='prev')$('charts').innerHTML='';
 }
 const VIEWINFO={"prev":["Preventa por fecha","Lo que piden los clientes para cada fecha de entrega (TAT y KA), y si el inventario de bodega y el tránsito alcanzan."],"mkt":["PT adicional · MKT","Productos del ZEXI que no están en el maestro (marketplace: licores, hidratantes, snacks…). Solo unidades, sin FC ni cobertura."],"t1":["Tránsitos T1","Producto que viene en tractomulas desde las plantas, convertido a HL."],"inicio":["Resumen del día","Lo más importante del CD en un vistazo: ocupación, SKU de baja cobertura, sobre stock y llegadas."],"ocu": ["Ocupación de bodega", "Cuánto espacio ocupa el producto terminado frente a la capacidad del CD."], "d1": ["Cobertura D+1", "Días de inventario en bodega y tránsitos, descontando la preventa de mañana."], "d3": ["Cobertura D+3", "Cobertura en bloques de tres días frente a la preventa de la semana."], "canal": ["Volumen entregado por canal", "Entregas del mes por KA, TAT y Socios frente al forecast acumulado."], "tso": ["TSO · Stock out teórico", "Hectolitros que faltan en piso para cubrir el forecast del día."], "rot": ["Rotación por SKU", "Qué producto se mueve, cuánto y qué se está quedando quieto en bodega."], "sku": ["Detalle por SKU", "La ficha completa de un producto: inventario, balance, canales y clientes."], "data": ["Tabla completa", "Todas las columnas de la pestaña Data, con filtros y orden."]};
-function render(){ if(!D)return; try{const vi=VIEWINFO[VIEW]||['',''];$('vt').textContent=vi[0];$('vd').textContent=vi[1];const m=$('mainEl');m.classList.remove('anim');void m.offsetWidth;m.classList.add('anim')}catch(e){} layout(); if(!EXTRA_OK&&['t1','prev','mkt'].includes(VIEW)){$('kpis').innerHTML='';$('charts').innerHTML='<div class="card full empty" style="grid-column:1/-1">Cargando…</div>';$('foot').textContent='';return} VIEW==='data'?renderData():VIEW==='sku'?renderSku():VIEW==='t1'?renderT1():VIEW==='mkt'?renderMkt():VIEW==='prev'?renderPrev():VIEW==='inicio'?renderInicio():VIEW==='ocu'?renderOcu():VIEW==='tso'?renderTSO():renderView(); }
+function render(){ if(!D)return; setTimeout(animarNumeros,30); try{const vi=VIEWINFO[VIEW]||['',''];$('vt').textContent=vi[0];$('vd').textContent=vi[1];const m=$('mainEl');m.classList.remove('anim');void m.offsetWidth;m.classList.add('anim')}catch(e){} layout(); if(!EXTRA_OK&&['t1','prev','mkt'].includes(VIEW)){$('kpis').innerHTML='';$('charts').innerHTML='<div class="skel"><i></i><i></i><i></i><i></i><i class="w"></i></div>';$('foot').textContent='';return} VIEW==='data'?renderData():VIEW==='sku'?renderSku():VIEW==='t1'?renderT1():VIEW==='mkt'?renderMkt():VIEW==='prev'?renderPrev():VIEW==='inicio'?renderInicio():VIEW==='ocu'?renderOcu():VIEW==='tso'?renderTSO():renderView(); }
 document.querySelectorAll('#tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.v===VIEW);b.onclick=()=>{VIEW=b.dataset.v;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));try{history.replaceState(null,'','#'+VIEW)}catch(e){};render()}});
 ['q','fMarca','fLines','fTipo','fEstado','fMov'].forEach(id=>$(id).addEventListener('input',render));
+/* ---------- Modo presentación: pantalla completa y flechas para pasar entre vistas ---------- */
+const PRES_VISTAS=['inicio','ocu','d1','canal','t1','prev','tso'];
+function irVista(v){VIEW=v;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.v===v));try{history.replaceState(null,'','#'+v)}catch(e){};render();presInfo();window.scrollTo({top:0,behavior:'smooth'})}
+function presInfo(){if(!document.body.classList.contains('pres'))return;const i=PRES_VISTAS.indexOf(VIEW);$('presTxt').innerHTML=`<b>${esc(CEN.nombre)}</b> · ${esc((VIEWINFO[VIEW]||[VIEW])[0])}`;$('presDots').innerHTML=PRES_VISTAS.map((v,k)=>`<i class="${k===i?'on':''}"></i>`).join('')}
+function presentar(on){document.body.classList.toggle('pres',on);if(on){try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()}catch(e){}if(!PRES_VISTAS.includes(VIEW))irVista('inicio');else{render();presInfo()}}else{try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}render()}}
+function presPaso(d){let i=PRES_VISTAS.indexOf(VIEW);if(i<0)i=0;else i=(i+d+PRES_VISTAS.length)%PRES_VISTAS.length;irVista(PRES_VISTAS[i])}
+$('presBtn').onclick=()=>presentar(true);
+document.querySelectorAll('#presNav [data-pn]').forEach(b=>b.onclick=()=>{const v=b.dataset.pn;v==='x'?presentar(false):presPaso(+v)});
+document.addEventListener('keydown',e=>{if(!document.body.classList.contains('pres')||/INPUT|SELECT|TEXTAREA/.test((e.target.tagName||'')))return;if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();presPaso(1)}else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();presPaso(-1)}else if(e.key==='Escape')presentar(false)});
+document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&document.body.classList.contains('pres'))presentar(false)});
+/* ---------- Números que se animan al cambiar de vista ---------- */
+let ANIM_VISTA=null;
+function animarNumeros(){if(ANIM_VISTA===VIEW+CENTRO)return;ANIM_VISTA=VIEW+CENTRO;if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  document.querySelectorAll('#kpis .kpi .v, #charts .hk .v, #charts .gauge text, #charts .gv').forEach(el=>{const t=el.textContent,m=t.match(/-?[\d.]+(,\d+)?/);if(!m)return;
+    const raw=m[0],dec=(raw.split(',')[1]||'').length,val=parseFloat(raw.replace(/\./g,'').replace(',','.'));if(!isFinite(val)||Math.abs(val)<1)return;
+    const fmtN=new Intl.NumberFormat('es-CO',{minimumFractionDigits:dec,maximumFractionDigits:dec}),pre=t.slice(0,m.index),post=t.slice(m.index+raw.length),t0=performance.now(),dur=700;
+    const paso=now=>{const k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,3);el.textContent=pre+fmtN.format(val*e)+post;if(k<1)requestAnimationFrame(paso);else el.textContent=t};requestAnimationFrame(paso)})}
+
 // Filtro ABC de selección múltiple (A, B, C, sin clasificar)
 function abcSet(v){$('fAbc').value=v;document.querySelectorAll('#abcBar [data-abc]').forEach(b=>b.classList.toggle('on',v.split(',').includes(b.dataset.abc)));render()}
 function abcToggle(k){if(!k)return abcSet('');const S=new Set(($('fAbc').value||'').split(',').filter(Boolean));S.has(k)?S.delete(k):S.add(k);abcSet(['A','B','C','-'].filter(x=>S.has(x)).join(','))}
@@ -1282,7 +1321,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261215t';
+const APP_BUILD='20261215p';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
