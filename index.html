@@ -302,6 +302,54 @@ nav.tabs button.on svg{color:#ff5a68}
 .kpi.r:before{background:var(--red)}.kpi.a:before{background:var(--amb)}.kpi.g:before{background:var(--grn)}
 .lst td{text-align:left}.lst td.n{text-align:right}
 .sfoot a{color:#ff7a85}
+
+/* ================= Tema Bavaria · grafito, rojo y dorado ================= */
+:root{--bg:#f5f4f2;--card:#fff;--ink:#1a1c20;--mute:#6b6760;--line:#e8e4de;--acc:#c8102e;--brand:#c8102e;--gold:#c99a1d;--side:#121418;--side2:#1c1f25;
+  --red:#c42b1c;--redbg:#fdecea;--amb:#a86400;--ambbg:#fdf3dc;--grn:#1f7a45;--grnbg:#e7f4ec;--sh:0 1px 2px rgba(20,18,14,.04),0 8px 24px rgba(20,18,14,.06)}
+@media (prefers-color-scheme:light){:root{color-scheme:light}}
+.viz{--ka:#b8860b;--tat:#262a31;--soc:#b8ac9c;--pos:#262a31;--neg:#c8102e;--grid:#ece8e2}
+body{-webkit-font-smoothing:antialiased}
+td,th,.kpi .v,.hk .v,.val{font-variant-numeric:tabular-nums}
+/* Barra lateral */
+.side{background:linear-gradient(185deg,var(--side) 0%,var(--side2) 100%);color:#bfbab3}
+.side .slab{color:#8d877e}
+.side .cen{background:rgba(255,255,255,.06)}.side .cen a{color:#bfbab3}.side .cen a.on{background:#fff;color:#c8102e}
+#tabs button{color:#cfcac3}#tabs button:hover{background:rgba(255,255,255,.06);color:#fff}
+#tabs button.on{background:linear-gradient(90deg,rgba(200,16,46,.28),rgba(200,16,46,.08));color:#fff;box-shadow:inset 3px 0 0 #c8102e}
+/* Encabezado de página */
+.phr{flex-direction:row;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.ph h2{font-family:Manrope,Inter,sans-serif;font-weight:800;letter-spacing:-.025em}
+.ph .eyebrow{color:#c8102e;letter-spacing:.12em}
+/* Resumen */
+.hl{background:radial-gradient(120% 140% at 100% 0%,#3a1a20 0%,rgba(58,26,32,0) 55%),linear-gradient(120deg,#121418 0%,#22252c 100%);color:#ece8e2;box-shadow:0 12px 32px rgba(18,20,24,.18)}
+.hl .hlt{color:#e3c983}.hat{color:#e3c983}
+/* Indicadores: borde neutro, color solo cuando el dato lo amerita */
+.kpi:before{background:#d8d2c8!important;opacity:1}
+.kpi.r:before{background:var(--red)!important}.kpi.a:before{background:var(--amb)!important}.kpi.g:before{background:var(--grn)!important}
+/* Tablas grandes: título y encabezado grafito con acento dorado */
+.vtitle,.card .ch{background:#121418;color:#fff;letter-spacing:.08em}
+table.v th{background:#262a31!important;color:#f2efe9!important;border-bottom:3px solid #c99a1d;font-weight:600;font-size:11.5px;letter-spacing:.02em;line-height:1.25}
+table.v th.vtitle{border-bottom:0}
+.tt th{border-bottom:2px solid #c99a1d}
+table.v tbody tr:nth-child(even) td{background-color:#faf9f7}
+table.v tbody tr:hover td{background-color:#f3efe8}
+/* Semáforos suaves: fondo claro y texto de color */
+td.c-r{background:#fdecea!important;color:#b42318!important;font-weight:600}
+td.c-y{background:#fdf3dc!important;color:#8a5a00!important;font-weight:600}
+td.c-g{background:#e7f4ec!important;color:#1f7a45!important;font-weight:600}
+/* Cuadros de ocupación */
+.tile.y .h{background:#f6ecd2;color:#6b4e00}.tile.nv .h{background:#262a31}
+.tsom{border-top-color:#262a31}
+/* Filtros: una línea, misma altura y esquinas */
+.bar{gap:8px;align-items:center}
+.bar input:not([type=checkbox]),.bar select,.bar button,.abcbar{height:34px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:13px;box-sizing:border-box}
+.bar input#q{min-width:220px;padding:0 12px}.bar select{padding:0 10px}.bar button{padding:0 12px;cursor:pointer}
+.bar label{font-size:12.5px;color:var(--mute);display:inline-flex;align-items:center;gap:6px}
+.abcbar{padding:0 4px 0 10px}.abcbar button{height:26px;border:0!important;padding:0 9px}
+.abcbar button.on,.pfc.on{background:#c8102e;color:#fff}
+.messel button.on{background:#262a31;border-color:#262a31}
+#presBtn{box-shadow:0 4px 14px rgba(200,16,46,.28)}
+.chip{border-radius:999px}
 </style>
 </head>
 <body data-modo="ver">
@@ -711,9 +759,9 @@ function renderSku(){
 const CAP_DEF=CEN.cap||0;
 const capacidad=()=>N(D&&D.capacidad)||CAP_DEF;
 const semOcu=v=>'';  // sin semáforo por ahora
-const TIPO_COL={'1. Retornable':'#2b3467','2. Lata':'#a9adc6','3. TW':'#5a9e3a','4. Pet':'#6b6b6b'};
-const ABC_COL={'A':'#2e9089','B':'#e2875f','C':'#de6070','Sin clasificar':'#9aa0a8'};
-const LIGHT=new Set(['#a9adc6','#9aa0a8']);
+const TIPO_COL={'1. Retornable':'#262a31','2. Lata':'#b8ac9c','3. TW':'#b8860b','4. Pet':'#5d6673'};
+const ABC_COL={'A':'#262a31','B':'#b8860b','C':'#b8ac9c','Sin clasificar':'#d9d3ca'};
+const LIGHT=new Set(['#b8ac9c','#d9d3ca']);
 function treemap(items,x,y,w,h,out){
   items=items.filter(i=>i.v>0);if(!items.length)return out;
   if(items.length===1){out.push({...items[0],x,y,w,h});return out}
@@ -897,8 +945,8 @@ function deltaHtml(cur,prev,fmtD,bueno,eps=1e-9){ // bueno: 'up' si subir es bue
 function gaugeSvg(a,b){
   const A=Math.max(0,Math.min(1,a||0)),B=Math.max(0,Math.min(1,b||0));
   return `<svg viewBox="0 0 300 175" width="100%" style="max-width:340px"><path d="M30 155 A120 120 0 0 1 270 155" fill="none" stroke="var(--line)" stroke-width="22"/>
-   <path d="M30 155 A120 120 0 0 1 270 155" fill="none" stroke="#b5d4f4" stroke-width="22" pathLength="100" stroke-dasharray="${B*100} 100"/>
-   <path d="M30 155 A120 120 0 0 1 270 155" fill="none" stroke="#2a78d6" stroke-width="22" pathLength="100" stroke-dasharray="${A*100} 100"/>
+   <path d="M30 155 A120 120 0 0 1 270 155" fill="none" stroke="#e3c983" stroke-width="22" pathLength="100" stroke-dasharray="${B*100} 100"/>
+   <path d="M30 155 A120 120 0 0 1 270 155" fill="none" stroke="#262a31" stroke-width="22" pathLength="100" stroke-dasharray="${A*100} 100"/>
    <text x="150" y="130" text-anchor="middle" style="font:800 46px var(--num);fill:var(--ink)">${a==null?'—':f0.format(a*100)+' %'}</text>
    <text x="150" y="156" text-anchor="middle" style="font-size:12px;fill:var(--mute)">ocupación en piso</text></svg>`;
 }
@@ -940,7 +988,7 @@ async function renderInicio(){
      ${card('k_cump','Entregado vs FC',f0.format(now.cump*100)+' %','acumulado del mes')}
    </div>
    <div class="hg"><div class="hc gauge"><h4 style="align-self:flex-start">Ocupación de la bodega</h4><div class="cs" style="align-self:flex-start">Piso + calidad + bloqueo, y con los tránsitos que vienen.</div>${gaugeSvg(now.ocu,now.ocuT)}
-       <div class="lg2"><span><i style="background:#2a78d6"></i>Piso ${now.ocu==null?'—':f0.format(now.ocu*100)+' %'}</span><span><i style="background:#b5d4f4"></i>Con tránsitos ${now.ocuT==null?'—':f0.format(now.ocuT*100)+' %'}</span></div></div>
+       <div class="lg2"><span><i style="background:#262a31"></i>Piso ${now.ocu==null?'—':f0.format(now.ocu*100)+' %'}</span><span><i style="background:#e3c983"></i>Con tránsitos ${now.ocuT==null?'—':f0.format(now.ocuT*100)+' %'}</span></div></div>
      <div class="hc"><h4>SKU baja cobertura</h4><div class="cs">Menos de 2 días de cobertura D+1 (bodega + tránsitos − preventa de mañana) y FC de 5 HL/día o más, ordenados por mayor FC.${bajaCob.length>6?` Se muestran los 6 de mayor FC de <b>${bajaCob.length}</b>.`:''}</div><table class="lst">${lstR||'<tr><td>Ningún SKU de 5 HL/día o más está por debajo de 2 días de cobertura.</td></tr>'}</table></div></div>
    <div class="hg3"><div class="hc"><h4>SKU con sobre stock</h4><div class="cs">Más HL en bodega con baja rotación o sin entregas en el mes.</div><table class="lst">${lstQ||'<tr><td>Ningún SKU con sobre stock.</td></tr>'}</table></div>
      <div class="hc"><h4>Tránsitos del día (T1)</h4><div class="cs">${camT.length?`<b>${f0.format(hlT1)} HL</b> en ${camT.length} tractomulas del listado de tránsitos${CITAS&&CITAS.data&&CITAS.data.length?` · <b>${f0.format(hlHoy)} HL</b> con cita hoy (${camHoy.length})`:''}. Ordenadas por cita de DeltaX.`:'Tractomulas en camino al CD (listado T1).'}</div><table class="lst">${lstT1||(EXTRA_OK?'<tr><td>No hay tránsitos T1 cargados en la última publicación.</td></tr>':'<tr><td>Cargando…</td></tr>')}</table>${camT.length>6?`<div class="cs" style="margin-top:8px"><a href="#t1" data-go="t1" style="color:#c8102e;font-weight:600">Ver las ${camT.length} tractomulas →</a></div>`:''}</div></div>
@@ -955,7 +1003,7 @@ async function renderInicio(){
   const set=(id,k,fmtD,bueno,color,eps)=>{const el=$(id);if(!el)return;const cur=H[hoy]&&H[hoy][k]!=null?H[hoy][k]:now[k];el.querySelector('.spk').outerHTML=spark(ser(k),color);el.querySelector('.dl').outerHTML=deltaHtml(cur,P?P[k]:null,fmtD,bueno,eps);
     if(k==='tso'&&H[hoy]&&H[hoy].tso!=null){el.querySelector('.v').textContent=f1.format(H[hoy].tso*100)+' %';if(H[hoy].tsoHl!=null)el.querySelector('.s').textContent=f0.format(H[hoy].tsoHl)+' HL por fuera (foto de la mañana)'}};
   const pp=x=>f1.format(x*100)+' pts';
-  set('k_ocu','ocu',pp,'down','#2a78d6',0.0005);set('k_piso','piso',x=>f0.format(x)+' HL','up','#2a78d6',0.5);set('k_dc','dc',x=>f1.format(x)+' días','up','#2a78d6',0.05);
+  set('k_ocu','ocu',pp,'down','#262a31',0.0005);set('k_piso','piso',x=>f0.format(x)+' HL','up','#262a31',0.5);set('k_dc','dc',x=>f1.format(x)+' días','up','#262a31',0.05);
   set('k_tso','tso',pp,'down','#d50f25',0.0005);set('k_cump','cump',pp,'up','#1baf7a',0.0005);
 }
 
@@ -1095,7 +1143,7 @@ function renderPrev(){
   ].map(([l,v,c,s])=>`<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
   const mxF=Math.max(1,...FL.map(ftot));
   const chips=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 10px">${FL.map(x=>`<button class="pfc${PF_SEL.has(x.f)?' on':''}" data-pf="${x.f}" title="${x.cli} clientes · ${x.docs} pedidos"><b>${fLab(x.f)}</b><small>${fRel(x.f)} · ${f0.format(ftot(x))} HL</small></button>`).join('')}<button class="pfc" data-pf="*"><b>${PF_SEL.size===todas.length?'Solo futuras':'Todas'}</b><small>fechas</small></button></div>`;
-  const canBtns=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 2px"><span style="font-size:12.5px;color:var(--mute);font-weight:600;margin-right:2px">Canal</span>${[['','Todos'],['tat','TAT'],['ka','KA']].map(([k,l])=>`<button class="pfc${PF_CAN===k?' on':''}" data-pcan="${k}" style="flex-direction:row;align-items:center;gap:8px;padding:6px 14px">${k?`<i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${k==='tat'?'#eb6834':'#2a78d6'}"></i>`:''}<b>${l}</b><small>${f0.format(FL.filter(x=>PF_SEL.has(x.f)).reduce((a,x)=>a+(k==='tat'?x.tat:k==='ka'?x.ka:x.tat+x.ka+(x.otro||0)),0))} HL</small></button>`).join('')}</div>`;
+  const canBtns=`<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 2px"><span style="font-size:12.5px;color:var(--mute);font-weight:600;margin-right:2px">Canal</span>${[['','Todos'],['tat','TAT'],['ka','KA']].map(([k,l])=>`<button class="pfc${PF_CAN===k?' on':''}" data-pcan="${k}" style="flex-direction:row;align-items:center;gap:8px;padding:6px 14px">${k?`<i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${k==='tat'?'#262a31':'#b8860b'}"></i>`:''}<b>${l}</b><small>${f0.format(FL.filter(x=>PF_SEL.has(x.f)).reduce((a,x)=>a+(k==='tat'?x.tat:k==='ka'?x.ka:x.tat+x.ka+(x.otro||0)),0))} HL</small></button>`).join('')}</div>`;
   const marcas={};L.forEach(x=>{marcas[x.marca]=(marcas[x.marca]||0)+x.tot});const ml=Object.entries(marcas).sort((a,b)=>b[1]-a[1]).slice(0,10),mxM=Math.max(1,...ml.map(x=>x[1]));
   // clientes (todas las fechas del archivo)
   let cliH='';
@@ -1321,7 +1369,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261215p';
+const APP_BUILD='20261215g';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
