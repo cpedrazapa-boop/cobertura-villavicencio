@@ -1178,9 +1178,9 @@ function renderPrev(){
   // Tránsito por SKU: tractomulas T1 que lo traen y su cita de DeltaX, para saber si llega antes de que se agote la bodega
   const TRK={};camionesT1().forEach(c=>Object.keys(c.sk).forEach(k=>{(TRK[k]=TRK[k]||[]).push({pl:c.pl,hl:c.sk[k],cita:c.cita,venc:c.vencida})}));
   const llegada=(x,fecha)=>{const L=(TRK[x.m]||[]).filter(t=>t.cita&&!t.venc).sort((a,b)=>(a.cita[0]+a.cita[1]).localeCompare(b.cita[0]+b.cita[1]));const ok=L.filter(t=>t.cita[0]<=fecha);return {ok,todos:TRK[x.m]||[],prim:L[0]||null}};
-  const tagTr=x=>{const f=sel[x.iB],ll=llegada(x,f),tip=ll.todos.length?ll.todos.map(t=>`${t.pl} · ${f1.format(t.hl)} HL · ${t.cita?(t.venc?'cita vencida ':'cita ')+fLab(t.cita[0])+' '+t.cita[1]:'sin cita'}`).join('&#10;'):'Sin tractomulas T1 con este SKU (tránsito por TMS o almacén de tránsito)';
-    if(ll.ok.length){const c=ll.ok[0].cita;return `<span class="pill p-g" title="${tip}">Tránsito llega a tiempo · ${fLab(c[0])} ${esc(c[1])}</span>`}
-    return `<span class="pill p-a" title="${tip}">⚠ Validar arribo del tránsito · bodega se agota ${fLab(f)}${ll.prim?` · cita ${fLab(ll.prim.cita[0])}`:''}</span>`};
+  const tagTr=x=>{const f=sel[x.iB],ll=llegada(x,f),tip=ll.todos.length?ll.todos.map(t=>`${t.pl} · ${f1.format(t.hl)} HL · ${t.cita?(t.venc?'cita vencida ':'cita ')+fLab(t.cita[0])+' '+t.cita[1]:'sin cita'}`).join('<br>'):'Sin tractomulas T1 con este SKU<br>(el tránsito viene por TMS o el almacén de tránsito)';
+    if(ll.ok.length){const c=ll.ok[0].cita;return `<span class="pill p-g" style="cursor:help" data-tip="<b>Tractomulas con este SKU</b><br>${tip}">Tránsito llega a tiempo · ${fLab(c[0])} ${esc(c[1])}</span>`}
+    return `<span class="pill p-a" style="cursor:help" data-tip="<b>Tractomulas con este SKU</b><br>${tip}">⚠ Validar arribo del tránsito · bodega se agota ${fLab(f)}${ll.prim?` · cita ${fLab(ll.prim.cita[0])}`:''}</span>`};
   const tag=x=>x.est===2?`<span class="pill p-r">Falta desde ${fLab(sel[x.iT])}</span>`:x.est===1?tagTr(x):'<span class="pill p-g">Alcanza</span>';
   if(PF_CLI&&!cliPD)PF_CLI='';
   const LT=cliPD?L.filter(x=>cliPD[x.m]).sort((a,b)=>cliPD[b.m].reduce((s,v)=>s+v,0)-cliPD[a.m].reduce((s,v)=>s+v,0)):L,cTot=m=>cliPD[m].reduce((s,v)=>s+v,0);
@@ -1397,7 +1397,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261216v';
+const APP_BUILD='20261216w';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
