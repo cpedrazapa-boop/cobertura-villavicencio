@@ -457,11 +457,20 @@ function estado(r){
 const pill={'Stock out':'p-r','Bajo SS':'p-a','OK':'p-g','Sin venta':'p-n'};
 let MASTER=null,firstLoad=true,curVersion=null,FB=null,AUTH=null,USER=null;
 const MESES=['','enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+// Nombres de producto con un mismo estilo: SAP trae unos en MAYÚSCULA y otros en tipo oración.
+const SIGLAS=new Set(['RN','NR','RB','BR','PET','TW','REM','LN9','CO','KA','TAT','SXP','CA','IPA','NRB','BRRL','SR','UN','RG','RS','KG','PQ','LT','CJ','GR']);
+const MINUS=new Set(['de','del','la','las','el','los','y','con','sin','en','para']);
+function bonito(t){if(t==null||t==='')return t;return String(t).replace(/\s+/g,' ').trim().split(' ').map((w,i)=>{const core=w.replace(/[.,;:]+$/,''),tail=w.slice(core.length),u=core.toUpperCase();
+  if(SIGLAS.has(u))return u+tail;
+  if(/^\d/.test(core))return core.toLowerCase().replace(/(\d)l(?=x|$)/,'$1L').replace(/(\d)(ml|cc|l)x(\d)/i,'$1$2 x$3')+tail;
+  if(/^x\d/i.test(core)||u==='X')return 'x'+core.slice(1)+tail;
+  const lw=core.toLowerCase();if(i>0&&MINUS.has(lw))return lw+tail;
+  const T=lw.replace(/(^|[&\-\/(])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());return (T==='Costena'?'Costeña':T)+tail}).join(' ').replace(/ x (\d)/g,' x$1')}
 function setData(d,info){
   try{if($('capIn')&&d.capacidad&&!pending)$('capIn').value=d.capacidad}catch(e){}
   D=d;cols=d.columns;
   setTimeout(()=>{try{const st=$('stale');if(d.cierre&&st&&!st.querySelector('.cierre'))st.insertAdjacentHTML('beforeend',`<span class="badge cierre" title="El pronóstico cargado es de ${MESES[d.cierre]}: el cumplimiento se mide contra el mes completo. Carga el pronóstico del mes nuevo para empezar a medir este mes.">Cierre de ${MESES[d.cierre]}</span>`)}catch(e){}},0);
-  rows=d.rows.map(a=>{const o={};cols.forEach((c,i)=>o[c]=a[i]);o.Estado=estado(o);return o});
+  rows=d.rows.map(a=>{const o={};cols.forEach((c,i)=>o[c]=a[i]);o.Descripcion=bonito(o.Descripcion);o.Estado=estado(o);return o});
   if(firstLoad){
     let saved=null;try{saved=JSON.parse(localStorage.getItem('cov_cols'))}catch(e){}
     vis=new Set((saved&&saved.length?saved:DEFAULT_COLS).filter(c=>cols.includes(c)));
@@ -522,10 +531,10 @@ function buildCols(){
   $('cols').querySelectorAll('input').forEach(i=>i.onchange=()=>{i.checked?vis.add(i.dataset.c):vis.delete(i.dataset.c);try{localStorage.setItem('cov_cols',JSON.stringify([...vis]))}catch(e){};render()});
 }
 function filtered(){
-  const q=$('q').value.toLowerCase().trim(),m=$('fMarca').value,l=$('fLines').value,t=$('fTipo').value,e=$('fEstado').value,mov=$('fMov').checked,ab=$('fAbc')?$('fAbc').value:'',abS=ab?ab.split(','):[];
+  const sinTilde=x=>String(x).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),q=sinTilde($('q').value.trim()),m=$('fMarca').value,l=$('fLines').value,t=$('fTipo').value,e=$('fEstado').value,mov=$('fMov').checked,ab=$('fAbc')?$('fAbc').value:'',abS=ab?ab.split(','):[];
   return rows.filter(r=>(!m||r.Marca===m)&&(!l||r.Lines===l)&&(!t||r.tipo===t)&&(!e||r.Estado===e)&&(!abS.length||abS.includes(['A','B','C'].includes(r.ABC)?r.ABC:'-'))
     &&(!mov||(+r['Inv. Final']||0)>0||(+r['FC Dia']||0)>0||(+r['Venta Total']||0)>0)
-    &&(!q||(String(r.Material)+' '+r.Descripcion+' '+r.Marca).toLowerCase().includes(q)));
+    &&(!q||sinTilde(String(r.Material)+' '+r.Descripcion+' '+r.Marca).includes(q)));
 }
 function renderData(){
   $('tbl').className='';$('bCols').style.display='';
@@ -603,7 +612,7 @@ async function cargarMeses(){MESES_ARCH=[];ARCH={};if(!FB)return;try{const d=awa
     if(MESES_ARCH.includes(pk)){const d=await getDoc(doc(FB,COL,'mes_'+pk));if(d.exists()&&d.data().cierre)PREV_ENT={mes:pk,ent:+d.data().ent||0}}}}catch(e){}}
 let PREV_ENT=null;
 async function abrirMes(k){if(!k){CMES='';render();return}
-  if(!ARCH[k]){try{const d=await getDoc(doc(FB,COL,'mes_'+k));if(!d.exists())return;const b=d.data();ARCH[k]={cargado:b.cargado,cierre:b.cierre,rows:JSON.parse(b.data).map(a=>{const o={};ACOLS.forEach((c,i)=>o[c]=a[i]);o['FC MES']=o['FC TOTAL CD'];o['Venta Total']=(+o['Volumen Entregado']||0)+(+o['FC TOTAL CD']||0);o.Estado='';return o})}}catch(e){return}}
+  if(!ARCH[k]){try{const d=await getDoc(doc(FB,COL,'mes_'+k));if(!d.exists())return;const b=d.data();ARCH[k]={cargado:b.cargado,cierre:b.cierre,rows:JSON.parse(b.data).map(a=>{const o={};ACOLS.forEach((c,i)=>o[c]=a[i]);o.Descripcion=bonito(o.Descripcion);o['FC MES']=o['FC TOTAL CD'];o['Venta Total']=(+o['Volumen Entregado']||0)+(+o['FC TOTAL CD']||0);o.Estado='';return o})}}catch(e){return}}
   CMES=k;render()}
 function mesActualKey(){const g=D&&D.generado?String(D.generado):'';return g?g.slice(0,7):''}
 function datosMesKey(){if(!D)return '';const g=String(D.generado||'');let y=+g.slice(0,4),m=+g.slice(5,7);if(D.cierre){if(D.cierre>m)y--;m=D.cierre}return y+'-'+String(m).padStart(2,'0')}
@@ -1085,7 +1094,7 @@ let MKT_F={q:'',cat:''};
 function renderMkt(){
   $('kpis').innerHTML='';
   if(!MKT||!MKT.data||!MKT.data.length){$('charts').innerHTML='<div class="card full empty" style="grid-column:1/-1">No hay PT adicional (MKT) para este centro. Aparece al publicar un ZEXI que traiga materiales que no están en el maestro.</div>';$('foot').textContent='';return}
-  const A=MKT.data.map(x=>({m:x[0],d:x[1]||'(sin descripción)',u:x[2]||'UN',lib:x[3],cal:x[4],blo:x[5],calle:x[6],tr:x[7],cat:catMkt(x[1])})).map(x=>(x.cd=x.lib+x.cal+x.blo+x.calle,x.tot=x.cd+x.tr,x));
+  const A=MKT.data.map(x=>({m:x[0],d:bonito(x[1])||'(sin descripción)',u:x[2]||'UN',lib:x[3],cal:x[4],blo:x[5],calle:x[6],tr:x[7],cat:catMkt(x[1])})).map(x=>(x.cd=x.lib+x.cal+x.blo+x.calle,x.tot=x.cd+x.tr,x));
   const sum=(L,k)=>L.reduce((a,x)=>a+x[k],0);
   const enCD=A.filter(x=>x.cd>0);
   $('kpis').innerHTML=[
@@ -1374,7 +1383,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261215h';
+const APP_BUILD='20261215n';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
