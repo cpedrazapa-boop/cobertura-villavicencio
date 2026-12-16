@@ -616,16 +616,37 @@ async function abrirMes(k){if(!k){CMES='';render();return}
   CMES=k;render()}
 function mesActualKey(){const g=D&&D.generado?String(D.generado):'';return g?g.slice(0,7):''}
 function datosMesKey(){if(!D)return '';const g=String(D.generado||'');let y=+g.slice(0,4),m=+g.slice(5,7);if(D.cierre){if(D.cierre>m)y--;m=D.cierre}return y+'-'+String(m).padStart(2,'0')}
-function renderMesSel(){const el=$('mesSel');if(!el)return;if(VIEW!=='canal'||!MESES_ARCH.length){el.innerHTML='';return}
+/* ---------- Corte del entregado: el SL puede venir con corte anterior a ayer (p. ej. al 14) ---------- */
+let CORTE=(new URLSearchParams(location.search).get('corte'))||sessionStorage.getItem('corte_sl')||'',FCW=null,FCW_COL='';
+function corteDef(){const g=String(D&&D.generado||'');if(!g)return '';const d=new Date(g.slice(0,10)+'T12:00:00');d.setDate(d.getDate()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function corteAct(){return CORTE||corteDef()}
+async function cargarFCW(){FCW=null;FCW_COL=COL;if(!FB)return;try{const d=await getDoc(doc(FB,COL,'fc'));if(d.exists()){const b=d.data();FCW={mes:+b.mes||0,sem:b.semanas||null,fc:JSON.parse(b.data)}}}catch(e){}}
+// FC MTD por SKU a la fecha de corte: cada semana del pronóstico repartida en sus días hábiles del mes (lunes a sábado), acumulada hasta el corte
+function mtdAlCorte(corte){if(!FCW||!FCW.sem||!FCW.mes||!corte)return null;const y=+corte.slice(0,4),m=+corte.slice(5,7),dc=+corte.slice(8,10);if(m!==FCW.mes)return null;
+  const dm=new Date(y,m,0).getDate(),sems=FCW.sem.map(Number);
+  const isoW=d=>{const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const dn=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-dn);const y0=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y0)/864e5+1)/7)};
+  const dias=sems.map(()=>[]);for(let d=1;d<=dm;d++){const dt=new Date(y,m-1,d),ix=sems.indexOf(isoW(dt));if(ix>=0)dias[ix].push({d,dom:dt.getDay()===0})}
+  const peso=dias.map(L=>{const hab=L.filter(x=>!x.dom),usa=hab.length?hab:L;return usa.length?usa.filter(x=>x.d<=dc).length/usa.length:0});
+  const out={};for(const k in FCW.fc){const F=FCW.fc[k];out[k]=F.w&&F.w.length===peso.length?F.w.reduce((a,v,i)=>a+v*peso[i],0):(+F.fc||0)*Math.min(1,dc/30)}return out}
+function renderMesSel(){const el=$('mesSel');if(!el)return;if(VIEW!=='canal'){el.innerHTML='';return}
+  if(FCW_COL!==COL)cargarFCW().then(()=>{if(VIEW==='canal')render()});
+  const ctrl=(!CMES&&!(D&&D.cierre))?`<span style="margin-left:14px">Corte del entregado</span><input type="date" id="corteSL" value="${corteAct()}" max="${corteDef()}" style="height:30px;border:1px solid var(--line);border-radius:8px;padding:0 8px;font:inherit;font-size:13px;background:var(--card);color:var(--ink)">${CORTE&&CORTE!==corteDef()?`<button id="corteReset" title="Volver al corte de ayer">Ayer ✕</button><small style="color:#a86400;font-weight:600">FC MTD recalculado al ${CORTE.slice(8,10)}/${CORTE.slice(5,7)}: el SL cargado llega hasta esa fecha.</small>`:''}`:'';
+  if(!MESES_ARCH.length){el.innerHTML=ctrl?`<span>Mes</span>${ctrl}`:'';corteEv(el);return}
   const act=datosMesKey(),otros=MESES_ARCH.filter(k=>k!==act||D&&D.cierre);
   el.innerHTML=`<span>Mes</span><button data-mes="" class="${CMES?'':'on'}">${D&&D.cierre?'Publicado ('+esc(nomMes(act))+' · cierre)':'En curso'+(act?' · '+esc(nomMes(act)):'')}</button>`+otros.filter(k=>!(D&&D.cierre&&k===act)).map(k=>`<button data-mes="${k}" class="${CMES===k?'on':''}">${esc(nomMes(k))}</button>`).join('')+(CMES&&ARCH[CMES]?`<small>Guardado ${esc(ARCH[CMES].cargado||'')} · mes completo: CD vs FC contra el FC total del mes.</small>`:'');
-  el.querySelectorAll('button').forEach(b=>b.onclick=()=>abrirMes(b.dataset.mes))}
+  el.innerHTML+=ctrl;
+  el.querySelectorAll('button[data-mes]').forEach(b=>b.onclick=()=>abrirMes(b.dataset.mes));corteEv(el)}
+function corteEv(el){const i=el.querySelector('#corteSL');if(i)i.onchange=()=>{CORTE=i.value&&i.value!==corteDef()?i.value:'';try{sessionStorage.setItem('corte_sl',CORTE)}catch(e){}render()};
+  const r=el.querySelector('#corteReset');if(r)r.onclick=()=>{CORTE='';try{sessionStorage.removeItem('corte_sl')}catch(e){}render()}}
 let ARCH_PREV={};
 function renderView(){
   const V=VIEWS[VIEW];$('bCols').style.display='none';$('cols').style.display='none';
   const [sk,sd]=vSort[VIEW]||V.sort;
   const arch=VIEW==='canal'&&CMES&&ARCH[CMES];renderMesSel();
-  let f,slViejo=false;if(arch){const bk=rows;rows=ARCH[CMES].rows;try{f=filtered()}finally{rows=bk}f=f.map(derive).filter(V.filter)}else{f=filtered().map(derive);
+  let f,slViejo=false;const mtdC=(VIEW==='canal'&&!arch&&!(D&&D.cierre)&&CORTE&&CORTE!==corteDef())?mtdAlCorte(CORTE):null;
+  if(arch){const bk=rows;rows=ARCH[CMES].rows;try{f=filtered()}finally{rows=bk}f=f.map(derive).filter(V.filter)}
+  else if(mtdC){const bk=rows;rows=rows.map(r=>Object.assign({},r,{'FC MES':mtdC[String(r.Material)]||0}));try{f=filtered().map(derive)}finally{rows=bk}f=f.filter(V.filter)}
+  else{f=filtered().map(derive);
     // Publicado con el SL del mes pasado (igual al cierre guardado): el mes en curso aún no tiene entregas.
     if(VIEW==='canal'&&PREV_ENT&&PREV_ENT.ent>0){const e=rows.reduce((a,r)=>a+N(r['Volumen Entregado']),0);if(e>0&&Math.abs(e-PREV_ENT.ent)<=PREV_ENT.ent*0.003){slViejo=true;
       f=f.map(r=>Object.assign({},r,{'Entregado KA':0,'Entregado TAT':0,'Entregado Socios':0,'Volumen Entregado':0,pKA:0,pTAT:0,pSoc:0,cdfc:0,falta:N(r['FC TOTAL CD'])}))}}
@@ -650,7 +671,7 @@ function renderView(){
   if(VIEW==='d1')k=[['SKUs con venta',f.length,''],['Cobertura < 4 días',cnt('tot1',4),'r'],['Cobertura 4–6 días',f.filter(r=>r.tot1>=4&&r.tot1<=6).length,'a'],['Cobertura negativa',cnt('tot1',0),'r']];
   if(VIEW==='d3')k=[['SKUs',f.length,''],['TOTAL DC negativo',cnt('tot3',0),'r'],['TOTAL DC < 2',cnt('tot3',2),'a'],['En riesgo sin plan de producción',f.filter(r=>r.planta==='Sin Plan'&&r.tot3<2).length,'a']];
   if(VIEW==='canal'){const s=k=>f.reduce((a,r)=>a+N(r[k]),0),ent=s('Volumen Entregado');
-    k=[['Entregado CD',f0.format(ent),''],[arch?'CD vs FC '+nomMes(CMES).toLowerCase():D&&D.cierre?'CD vs FC '+MESES[D.cierre]:'CD vs FC MTD'+(()=>{const g=String(D&&D.generado||'');if(!g)return '';const d=new Date(g.slice(0,10)+'T12:00:00');d.setDate(d.getDate()-1);return ' al '+String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')})(),f0.format(dv(ent,s('FC MES'))*100)+' %',''],['% KA',f0.format(dv(s('Entregado KA'),ent)*100)+' %',''],['% TAT',f0.format(dv(s('Entregado TAT'),ent)*100)+' %',''],['% Socios',f0.format(dv(s('Entregado Socios'),ent)*100)+' %',''],['FC Mes − Entregado',f0.format(s('FC TOTAL CD')-ent),'a']]}
+    k=[['Entregado CD',f0.format(ent),''],[arch?'CD vs FC '+nomMes(CMES).toLowerCase():D&&D.cierre?'CD vs FC '+MESES[D.cierre]:'CD vs FC MTD'+(()=>{const c=corteAct();return c?' al '+c.slice(8,10)+'/'+c.slice(5,7):''})(),f0.format(dv(ent,s('FC MES'))*100)+' %',''],['% KA',f0.format(dv(s('Entregado KA'),ent)*100)+' %',''],['% TAT',f0.format(dv(s('Entregado TAT'),ent)*100)+' %',''],['% Socios',f0.format(dv(s('Entregado Socios'),ent)*100)+' %',''],['FC Mes − Entregado',f0.format(s('FC TOTAL CD')-ent),'a']]}
   if(VIEW==='rot'){k=kpisRot(f,info);chartsRot(f,info)}
   $('kpis').innerHTML=k.map(([l,v,c,sub])=>`<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${v}</div>${sub?`<div class="s">${sub}</div>`:''}</div>`).join('');
   if(slViejo)$('mesSel').insertAdjacentHTML('beforeend',`<small style="color:#b42318;font-weight:600">El SL publicado es el de ${esc(nomMes(PREV_ENT.mes).toLowerCase())}: este mes aún no tiene entregas cargadas (se muestran en 0). Sube el SL del mes nuevo y publica.</small>`);
@@ -1397,7 +1418,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261216w';
+const APP_BUILD='20261216k';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
