@@ -465,7 +465,7 @@ function bonito(t){if(t==null||t==='')return t;return String(t).replace(/\s+/g,'
   if(/^\d/.test(core))return core.toLowerCase().replace(/(\d)l(?=x|$)/,'$1L').replace(/(\d)(ml|cc|l)x(\d)/i,'$1$2 x$3')+tail;
   if(/^x\d/i.test(core)||u==='X')return 'x'+core.slice(1)+tail;
   const lw=core.toLowerCase();if(i>0&&MINUS.has(lw))return lw+tail;
-  const T=lw.replace(/(^|[&\-\/(])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());return (T==='Costena'?'Costeña':T)+tail}).join(' ').replace(/ x (\d)/g,' x$1')}
+  const T=lw.replace(/(^|[&\-\/(])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());return (T==='Costena'?'Costeña':T)+tail}).join(' ').replace(/ x (\d)/g,' x$1').replace(/[.\s]+$/,'')}
 function setData(d,info){
   try{if($('capIn')&&d.capacidad&&!pending)$('capIn').value=d.capacidad}catch(e){}
   D=d;cols=d.columns;
@@ -1383,7 +1383,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261215n';
+const APP_BUILD='20261215o';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
