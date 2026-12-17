@@ -246,6 +246,31 @@
   }
 
   /* ---------- Tránsitos intercompañías T1 (SAP, en unidades) ---------- */
+  /* MB51 (documentos de material) exportada de SAP: bloques por material con sus movimientos.
+     Devuelve [{ce, mat, alm, cmv, doc, pos, fecha ISO, hora, cant (con signo), umb, ref, lote, prov, ped}] */
+  function parseIngresos(rows) {
+    let h1 = -1, h2 = -1;
+    for (let i = 0; i < Math.min(rows.length, 15); i++) { const h = (rows[i] || []).map(norm); if (h1 < 0 && h.includes('material') && h.some(x => x === 'ce.' || x === 'ce' || x === 'centro')) h1 = i; if (h.includes('cmv') && h.some(x => x.startsWith('doc.mat'))) { h2 = i; break; } }
+    if (h2 < 0) throw new Error('no encuentro los encabezados de la MB51 (CMv, Doc.mat.)');
+    const A = (rows[h1] || []).map(norm), B = rows[h2].map(norm), ix = (H, ...c) => { for (const x of c) { const i = H.findIndex(v => v === x || v.startsWith(x)); if (i >= 0) return i; } return -1; };
+    const cMat = ix(A, 'material'), cDesc = ix(A, 'texto breve'), cCe = ix(A, 'ce.', 'ce', 'centro');
+    const c = { alm: ix(B, 'alm'), prov: ix(B, 'proveedor'), cmv: ix(B, 'cmv'), doc: ix(B, 'doc.mat'), fecha: ix(B, 'fe.contab', 'fecha'), pos: ix(B, 'pos'), cant: ix(B, 'cantidad'), umb: ix(B, 'umb', 'ume'), ref: ix(B, 'referencia'), hora: ix(B, 'hora'), lote: ix(B, 'lote'), ped: ix(B, 'pedido') };
+    const iso = v => { const m = String(v || '').trim().match(/^(\d{2})\.(\d{2})\.(\d{4})$/); return m ? m[3] + '-' + m[2] + '-' + m[1] : toDateStr(v); };
+    const cel = (r, i) => i < 0 ? '' : String(r[i] == null ? '' : r[i]).trim();
+    const out = []; let mat = null, ce = null, desc = '';
+    for (let i = h2 + 1; i < rows.length; i++) {
+      const r = rows[i]; if (!r) continue;
+      const cm = cel(r, c.cmv), dc = cel(r, c.doc);
+      if (cm && /^\d{6,}$/.test(dc)) {
+        let q = cel(r, c.cant), neg = /-$/.test(q); q = num(q.replace(/-$/, '')) * (neg ? -1 : 1);
+        out.push({ ce, mat, desc, alm: cel(r, c.alm), cmv: cm, doc: dc, pos: cel(r, c.pos), fecha: iso(r[c.fecha]), hora: cel(r, c.hora), cant: q, umb: cel(r, c.umb), ref: cel(r, c.ref), lote: cel(r, c.lote), prov: cel(r, c.prov), ped: cel(r, c.ped) });
+        continue;
+      }
+      const m0 = cel(r, cMat), ce0 = cel(r, cCe);
+      if (m0 && !m0.startsWith('*') && /^[A-Z]{2}\d{2}$/.test(ce0)) { mat = key(m0); ce = ce0; desc = cel(r, cDesc) || (r.find((v, j) => j > cMat && v && String(v).trim() && j !== cCe) || '').toString().trim(); }
+    }
+    return out;
+  }
   function parseTransitos(rows) {
     const out = [];
     for (const r0 of rows) {
@@ -268,6 +293,7 @@
   function classify(rows) {
     for (let i = 0; i < Math.min(rows.length, 12); i++) if ((rows[i] || []).some(v => /listado de transitos/i.test(norm(v)))) return 't1';
     if (findHeader(rows, ['material', 'no entrega']) >= 0 && findHeader(rows, ['placa']) >= 0) return 't1';
+    if (findHeader(rows, ['cmv']) >= 0 && rows.slice(0, 15).some(r => (r || []).some(v => /^doc\.mat/.test(norm(v))))) return 'ing';
     if (findHeader(rows, ['material', 'alm']) >= 0) return 'zexi';
     if (findHeader(rows, ['cd', 'sku_demanda']) >= 0) return 'fc';
     if (findHeader(rows, ['shipment destination location id', 'sku', 'hl']) >= 0 || findHeader(rows, ['llave', 'hl']) >= 0) return 'tms';
@@ -391,6 +417,6 @@
     return { name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }) };
   }
 
-  const api = { VERSION: '20261211w', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
+  const api = { VERSION: '20261217i', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, parseIngresos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);
