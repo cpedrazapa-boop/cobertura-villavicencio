@@ -1229,7 +1229,7 @@ let ING=null,ING_MES='',ING_DIA='';
 async function cargarIng(){ING=null;if(!FB)return;try{const d=await getDoc(doc(FB,COL,'ingresos'));if(d.exists()){const b=d.data();ING={cargado:b.cargado,data:JSON.parse(b.data)}}}catch(e){}}
 const ORIG={OT:'Otros',TO:'Tocancipá',TB:'Tibasosa',CV:'Valle',BY:'Boyacá',IT:'Itagüí',BA:'Barranquilla',BB:'Barranquilla'},origN=c=>ORIG[c]||c||'—';
 const ORIG_COL={TO:'#262a31',TB:'#b8860b',CV:'#b8ac9c',OT:'#8f97a3'},origC=c=>ORIG_COL[c]||'#5d6673';
-let ING_SKU='',ING_CAT='',ING_ABC='';
+let ING_SKU='',ING_CAT='',ING_ABC='',ING_Q='';
 const catDe=r=>{const l=String(r.Lines||''),d=String(r.Descripcion||'').toLowerCase();if(l==='Maltas'||/malta/.test(d))return 'Malta';if(l==='Refajos'||/refajo|cola ?& ?pola/.test(d))return 'Refajo';if(l==='NABs'||/agua|zalva|gaseosa|jugo|electrolit|vive 100|amper|saviloe/.test(d))return 'Agua y NABs';return 'Cerveza'};
 const CAT_COL={'Cerveza':'#262a31','Malta':'#b8860b','Refajo':'#c8102e','Agua y NABs':'#5d6673','Otros':'#b8ac9c'};
 function renderIng(){
@@ -1243,19 +1243,20 @@ function renderIng(){
   const sum=L=>L.reduce((a,x)=>a+x.hl,0),refs=L=>new Set(L.filter(x=>x.hl>0).map(x=>x.ref)).size;
   const lab=f=>f?DSEMF[new Date(f+'T12:00:00').getDay()]+' '+f.slice(8,10)+'/'+f.slice(5,7):'—';
   // filtros: categoría, clase ABC y SKU
-  const F=PM.filter(x=>(!ING_CAT||x.cat===ING_CAT)&&(!ING_ABC||x.abc===ING_ABC)&&(!ING_SKU||x.m===ING_SKU));
+  const sinT=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),qq=sinT(ING_Q.trim()),okQ=x=>!qq||sinT(x.m+' '+x.d).includes(qq);
+  const F=PM.filter(x=>(!ING_CAT||x.cat===ING_CAT)&&(!ING_ABC||x.abc===ING_ABC)&&(!ING_SKU||x.m===ING_SKU)&&okQ(x));
   const diasMes=[...new Set(PM.map(x=>x.f))].sort(),ult=diasMes[diasMes.length-1],pen=diasMes[diasMes.length-2];
   const tot=sum(F),totM=sum(PM),diasF=[...new Set(F.filter(x=>x.hl>0).map(x=>x.f))];
   const grp=(L,k)=>{const o={};L.forEach(x=>{o[x[k]]=(o[x[k]]||0)+x.hl});return o};
-  const gA=grp(PM.filter(x=>(!ING_CAT||x.cat===ING_CAT)&&(!ING_SKU||x.m===ING_SKU)),'abc'),gC=grp(PM.filter(x=>(!ING_ABC||x.abc===ING_ABC)&&(!ING_SKU||x.m===ING_SKU)),'cat');
+  const gA=grp(PM.filter(x=>(!ING_CAT||x.cat===ING_CAT)&&(!ING_SKU||x.m===ING_SKU)&&okQ(x)),'abc'),gC=grp(PM.filter(x=>(!ING_ABC||x.abc===ING_ABC)&&(!ING_SKU||x.m===ING_SKU)&&okQ(x)),'cat');
   const tA=Object.values(gA).reduce((a,b)=>a+b,0),tC=Object.values(gC).reduce((a,b)=>a+b,0);
   const skuNom=ING_SKU?(RM[ING_SKU]||{}).Descripcion||ING_SKU:'';
-  const filtroTxt=[ING_SKU&&skuNom,ING_CAT,ING_ABC&&('Clase '+ING_ABC)].filter(Boolean).join(' · ');
+  const filtroTxt=[ING_SKU&&skuNom,!ING_SKU&&ING_Q.trim()&&('«'+ING_Q.trim()+'»'),ING_CAT,ING_ABC&&('Clase '+ING_ABC)].filter(Boolean).join(' · ');
   $('kpis').innerHTML=[
     ['Ingresó el '+lab(ult),f0.format(sum(F.filter(x=>x.f===ult)))+' HL','',`${refs(F.filter(x=>x.f===ult))} entregas${pen?` · ${lab(pen)}: ${f0.format(sum(F.filter(x=>x.f===pen)))} HL`:''}`],
     ['Ingresos del mes',f0.format(tot)+' HL','',filtroTxt?`${f1.format(dv(tot,totM)*100)} % de lo que ingresó al CD`:`${refs(F)} entregas · ${nomMes(ING_MES)}`],
     ['Promedio por día',f0.format(dv(tot,diasMes.length))+' HL','',`en ${diasMes.length} días del mes${filtroTxt?` · ingresó ${diasF.length} días`:''}`],
-    ['Clase A · B · C',['A','B','C'].map(k=>f0.format(dv(gA[k]||0,tA)*100)+' %').join(' · '),'','proporción del HL ingresado'],
+    ['Clase A · B · C',`<span style="font-size:.82em;white-space:nowrap">${['A','B','C'].map(k=>f0.format(dv(gA[k]||0,tA)*100)+'%').join(' · ')}</span>`,'','proporción del HL ingresado'],
     ['SKUs que ingresaron',new Set(F.filter(x=>x.hl>0).map(x=>x.m)).size,'',filtroTxt||'en el mes']
   ].map(([l,v,c,s])=>`<div class="kpi ${c}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
   // comportamiento por día (todos los días del mes, aunque el filtro no haya tenido ingreso)
@@ -1267,7 +1268,7 @@ function renderIng(){
   const SL=Object.values(S).filter(o=>o.hl>0.01).sort((a,b)=>b.hl-a.hl);
   const opts=[...new Set(PM.map(x=>x.m))].map(m=>[m,(RM[m]||{}).Descripcion||m,sum(PM.filter(x=>x.m===m))]).sort((a,b)=>b[2]-a[2]);
   $('charts').innerHTML=`<div class="messel" style="padding:0;grid-column:1/-1"><span>Mes</span>${meses.map(k=>`<button data-imes="${k}" class="${k===ING_MES?'on':''}">${esc(nomMes(k))}</button>`).join('')}
-     <span style="margin-left:14px">SKU</span><select id="ingSku" style="height:30px;max-width:320px;border:1px solid var(--line);border-radius:8px;padding:0 8px;font:inherit;font-size:13px;background:var(--card);color:var(--ink)"><option value="">Todos los SKUs</option>${opts.map(([m,d,h])=>`<option value="${esc(m)}" ${m===ING_SKU?'selected':''}>${esc(m)} · ${esc(d)} (${f0.format(h)} HL)</option>`).join('')}</select>
+     <span style="margin-left:14px">SKU</span><input type="search" id="ingQ" list="ingList" placeholder="Escribe material o nombre…" value="${esc(ING_SKU?((RM[ING_SKU]||{}).Descripcion||ING_SKU):ING_Q)}" style="height:30px;width:280px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;font-size:13px;background:var(--card);color:var(--ink)"><datalist id="ingList">${opts.map(([m,d])=>`<option value="${esc(d)}">${esc(m)}</option>`).join('')}</datalist>
      ${filtroTxt?`<button data-ilimpia="1">Quitar filtros ✕</button>`:''}<small>MB51 cargada ${esc(ING.cargado||'')}</small></div>
    <div class="card full" style="grid-column:1/-1"><h4 style="margin:0">Comportamiento por día${filtroTxt?' · '+esc(filtroTxt):''}</h4><div class="cs">HL que ingresaron a bodega cada día del mes${cats.length>1?', por categoría':''}.</div>
      <div class="tsoc" style="display:flex;align-items:flex-end;gap:6px;height:190px;margin-top:14px;padding-bottom:22px;position:relative">${porDia.map(x=>`<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;position:relative" data-tip="<b>${lab(x.f)}</b><br>${f0.format(x.t)} HL · ${x.n} entregas${cats.length>1?'<br>'+cats.map((c,i)=>c+': '+f0.format(x.o[i])+' HL').join('<br>'):''}"><div style="font-size:10.5px;color:var(--mute);text-align:center;margin-bottom:3px">${x.t?f0.format(x.t):''}</div><div style="height:${x.t/mxD*140}px;display:flex;flex-direction:column-reverse;border-radius:4px 4px 0 0;overflow:hidden;min-height:${x.t?2:0}px">${x.o.map((v,i)=>`<div style="flex:${v||0};background:${CAT_COL[cats[i]]}"></div>`).join('')}</div><div style="position:absolute;bottom:-20px;left:0;right:0;text-align:center;font-size:10.5px;color:var(--mute)">${x.f.slice(8,10)}</div></div>`).join('')}</div>
@@ -1281,9 +1282,9 @@ function renderIng(){
   document.querySelectorAll('[data-imes]').forEach(b=>b.onclick=()=>{ING_MES=b.dataset.imes;renderIng()});
   document.querySelectorAll('[data-iabc]').forEach(b=>b.onclick=()=>{const k=b.dataset.iabc;ING_ABC=ING_ABC===k?'':k;renderIng()});
   document.querySelectorAll('[data-icat]').forEach(b=>b.onclick=()=>{const k=b.dataset.icat;ING_CAT=ING_CAT===k?'':k;renderIng()});
-  document.querySelectorAll('[data-isku]').forEach(b=>b.onclick=()=>{const k=b.dataset.isku;ING_SKU=ING_SKU===k?'':k;renderIng();window.scrollTo({top:0,behavior:'smooth'})});
-  const sk=$('ingSku');if(sk)sk.onchange=()=>{ING_SKU=sk.value;renderIng()};
-  const lp=document.querySelector('[data-ilimpia]');if(lp)lp.onclick=()=>{ING_SKU='';ING_CAT='';ING_ABC='';renderIng()};
+  document.querySelectorAll('[data-isku]').forEach(b=>b.onclick=()=>{const k=b.dataset.isku;ING_SKU=ING_SKU===k?'':k;ING_Q='';renderIng();window.scrollTo({top:0,behavior:'smooth'})});
+  const iq=$('ingQ');if(iq){iq.oninput=()=>{const v=iq.value,hit=opts.find(([m,d])=>d===v||m===v.trim());ING_SKU=hit?hit[0]:'';ING_Q=hit?'':v;const pos=iq.selectionStart;renderIng();const n=$('ingQ');n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}}
+  const lp=document.querySelector('[data-ilimpia]');if(lp)lp.onclick=()=>{ING_SKU='';ING_CAT='';ING_ABC='';ING_Q='';renderIng()};
   copyData={h:['Material','Descripción','Categoría','ABC','HL ingresados','% del total','Entregas','Días con ingreso','HL por día','Último ingreso'],r:SL.map(o=>[o.m,o.d,o.cat,o.abc,Math.round(o.hl*100)/100,Math.round(dv(o.hl,totM)*10000)/100,o.refs.size,o.dias.size,Math.round(dv(o.hl,diasMes.length)*100)/100,o.ult])};
   $('foot').textContent=`Ingresos de producto de planta a bodega (alm. ${PRE}01) según la MB51 (Z11 y 101 suman, 102 resta). HL = unidades × contenido (cc) ÷ 100.000. Clase ABC del pronóstico del mes; categoría según la línea del maestro. Clic en un SKU de la tabla para ver su comportamiento por día.`;
 }
@@ -1312,7 +1313,7 @@ document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement
 /* ---------- Números que se animan al cambiar de vista ---------- */
 let ANIM_VISTA=null;
 function animarNumeros(){if(ANIM_VISTA===VIEW+CENTRO)return;ANIM_VISTA=VIEW+CENTRO;if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-  document.querySelectorAll('#kpis .kpi .v, #charts .hk .v, #charts .gauge text, #charts .gv').forEach(el=>{const t=el.textContent,m=t.match(/-?[\d.]+(,\d+)?/);if(!m)return;
+  document.querySelectorAll('#kpis .kpi .v, #charts .hk .v, #charts .gauge text, #charts .gv').forEach(el=>{if(el.children.length)return;const t=el.textContent,m=t.match(/-?[\d.]+(,\d+)?/);if(!m)return;
     const raw=m[0],dec=(raw.split(',')[1]||'').length,val=parseFloat(raw.replace(/\./g,'').replace(',','.'));if(!isFinite(val)||Math.abs(val)<1)return;
     const fmtN=new Intl.NumberFormat('es-CO',{minimumFractionDigits:dec,maximumFractionDigits:dec}),pre=t.slice(0,m.index),post=t.slice(m.index+raw.length),t0=performance.now(),dur=700;
     const paso=now=>{const k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,3);el.textContent=pre+fmtN.format(val*e)+post;if(k<1)requestAnimationFrame(paso);else el.textContent=t};requestAnimationFrame(paso)})}
@@ -1488,7 +1489,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261217k';
+const APP_BUILD='20261217q';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
