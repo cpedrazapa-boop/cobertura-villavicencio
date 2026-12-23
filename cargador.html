@@ -571,7 +571,7 @@ let VIEW='inicio',copyData={h:[],r:[]};
 try{const h=location.hash.slice(1);if(['inicio','ocu','d1','d3','prev','canal','t1','ing','mkt','tso','rot','sku','data'].includes(h))VIEW=h}catch(e){}
 // Enlace de una sola vista: index.html?centro=AV19&vista=canal (oculta las demás pestañas)
 const COMERCIAL=(()=>{try{return document.body.dataset.modo!=='cargar'&&(new URLSearchParams(location.search).get('perfil')||'').toLowerCase()==='comercial'}catch(e){return false}})();
-let VISTA_TOTAL=(()=>{try{return localStorage.getItem('vista_total')==='1'}catch(e){return false}})();
+let VISTA_TOTAL=false;try{localStorage.removeItem('vista_total')}catch(e){}  // cada recarga vuelve a la vista estándar
 const FICHA_RES=()=>COMERCIAL||(!VISTA_TOTAL&&document.body.dataset.modo!=='cargar');
 let SOLO=null;try{const v=COMERCIAL?'sku':(new URLSearchParams(location.search).get('vista')||'').toLowerCase();if(['inicio','ocu','d1','d3','prev','canal','t1','ing','mkt','tso','rot','sku','data'].includes(v)&&document.body.dataset.modo!=='cargar'){SOLO=v;VIEW=v}}catch(e){}
 if(SOLO){document.getElementById('tabs').style.display='none';const t={inicio:'Resumen del día',ocu:'Ocupación bodega',d1:'Cobertura D+1',d3:'Cobertura D+3',prev:'Preventa por fecha',canal:'Volumen entregado por canal',t1:'Tránsitos T1',ing:'Ingresos al CD',mkt:'PT adicional · MKT',tso:'TSO',rot:'Rotación por SKU',sku:'Detalle por SKU',data:'Tabla completa'}[SOLO];
@@ -748,11 +748,11 @@ let SKU=null;try{SKU=new URLSearchParams(location.search).get('sku')||localStora
 function openSku(m){if(SOLO&&SOLO!=='sku')return;SKU=String(m);try{localStorage.setItem('cov_sku',SKU)}catch(e){};VIEW='sku';document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x.dataset.v==='sku'));try{history.replaceState(null,'','#sku')}catch(e){};render();scrollTo({top:0,behavior:'smooth'})}
 document.addEventListener('click',e=>{const s=e.target.closest('[data-sku]');if(s){openSku(s.dataset.sku);return}
   const tr=e.target.closest('#tbl tbody tr[data-m]');if(tr&&!e.target.closest('th'))openSku(tr.dataset.m)});
-// Disponible para comercial: lo que queda por encima de la reserva logística (días de cobertura que logística no entrega)
-const RESERVA_DIAS=+(CEN.reserva||1.5);
-function disponibleCom(r){const fcd=N(r['FC Dia']),bod=N(r['Inv. Piso']),tr=N(r['Inv. Transito'])+N(r.TMS),pv=N(r['Venta W+1']),res=RESERVA_DIAS*fcd;
+// Disponible: lo que queda por encima del mínimo operativo de cobertura
+const DIAS_MIN=+(CEN.minimo||1.5);
+function disponibleCom(r){const fcd=N(r['FC Dia']),bod=N(r['Inv. Piso']),tr=N(r['Inv. Transito'])+N(r.TMS),pv=N(r['Venta W+1']),res=DIAS_MIN*fcd;
   const hl=Math.max(0,Math.min(bod-pv,bod+tr-pv-res)),cob=fcd?(bod+tr-pv)/fcd:Infinity,ux=N(r.conte)*N(r.presentacio);
-  return {hl,und:ux?hl*1e5/ux:0,um:r.UM||'',res,cob,bajo:fcd>0&&cob<RESERVA_DIAS}}
+  return {hl,und:ux?hl*1e5/ux:0,um:r.UM||'',res,cob,bajo:fcd>0&&cob<DIAS_MIN}}
 function renderSku(){
   const dia=diaMes();
   const list=rows.filter(r=>N(r['Inv. Piso'])>0||N(r['FC Dia'])>0||N(r['Volumen Entregado'])>0||N(r['Inv. Transito'])>0);
@@ -764,7 +764,7 @@ function renderSku(){
   const all=rows.map(x=>({m:x.Material,e:N(x['Volumen Entregado'])})).sort((a,b)=>b.e-a.e),tot=all.reduce((a,x)=>a+x.e,0);
   let acc=0,clase='—',rank=0;for(let i=0;i<all.length;i++){if(String(all[i].m)===SKU){rank=i+1;clase=r.ent<=0?'—':acc/tot<0.8?'A':acc/tot<0.95?'B':'C';break}acc+=all[i].e}
   const sem=(fn,v)=>({'c-r':'r','c-y':'a','c-g':'g'}[fn(v)]||'');
-  const disp=disponibleCom(r),dispK=['Disponible para comercial',disp.hl>0?`${f0.format(disp.und)} ${esc(disp.um)}`:'No disponible',disp.hl<=0?'r':disp.cob<RESERVA_DIAS+1?'a':'g',disp.hl>0?`${f0.format(disp.hl)} HL por encima de la reserva de ${f1.format(RESERVA_DIAS)} días`:`Cobertura ${f1.format(Math.max(0,disp.cob))} días: por debajo de la reserva logística de ${f1.format(RESERVA_DIAS)} días`];
+  const disp=disponibleCom(r),dispK=['Disponible',disp.hl>0?`${f0.format(disp.und)} ${esc(disp.um)}`:'No disponible',disp.hl<=0?'r':disp.cob<DIAS_MIN+1?'a':'g',disp.hl>0?`${f0.format(disp.hl)} HL para nuevos pedidos`:`cobertura ${f1.format(Math.max(0,disp.cob))} días`];
   const dispR=['Disponible',disp.hl>0?`${f0.format(disp.und)} ${esc(disp.um)}`:'No disponible',disp.hl>0?'g':'r',disp.hl>0?`${f0.format(disp.hl)} HL para nuevos pedidos`:'sin unidades para nuevos pedidos'];
   $('kpis').innerHTML=(FICHA_RES()?[dispR,
     ['FC día',f1.format(N(r['FC Dia']))+' HL','',`FC mes ${f0.format(N(r['FC TOTAL CD']))} HL`],
@@ -791,7 +791,7 @@ function renderSku(){
     <div class="fgrid">
      ${FICHA_RES()?`<div class="card viz"><h4>Disponibilidad</h4><div class="cs">Unidades disponibles para nuevos pedidos.</div>
        <div style="margin-top:14px;font-size:28px;font-weight:800;color:${disp.hl>0?'var(--grn)':'var(--red)'}">${disp.hl>0?f0.format(disp.und)+' '+esc(disp.um):'No disponible'}</div>
-       <div class="cs" style="margin-top:6px">${disp.hl>0?'Disponible para comprometer en nuevos pedidos.':'Sin unidades disponibles para nuevos pedidos por ahora.'}</div></div>`:`<div class="card viz"><h4>Balance de inventario</h4><div class="cs">Lo que suma (azul) y lo que ya está comprometido (naranja), en HL. El saldo es el Riesgo HL.</div><div class="div">${bal}<div>Reserva logística (${f1.format(RESERVA_DIAS)} días)</div><div class="ax"></div><div class="v">−${f1.format(disp.res)}</div><div class="res">Disponible para comercial</div><div class="ax"></div><div class="v res">${f1.format(disp.hl)}</div></div></div>`}
+       <div class="cs" style="margin-top:6px">${disp.hl>0?'Disponible para comprometer en nuevos pedidos.':'Sin unidades disponibles para nuevos pedidos por ahora.'}</div></div>`:`<div class="card viz"><h4>Balance de inventario</h4><div class="cs">Lo que suma (azul) y lo que ya está comprometido (naranja), en HL. El saldo es el Riesgo HL.</div><div class="div">${bal}<div>Mínimo operativo</div><div class="ax"></div><div class="v">−${f1.format(disp.res)}</div><div class="res">Disponible</div><div class="ax"></div><div class="v res">${f1.format(disp.hl)}</div></div></div>`}
      <div class="card viz"><h4>Entregas del mes por canal</h4><div class="cs">Día ${dia} del mes. ${f0.format(ent)} HL entregados.</div>${legendCan()}${can}
        <div style="margin-top:16px;font-size:12px;display:flex;justify-content:space-between"><span>Entregado vs FC acumulado (MTD ${f0.format(fcm)} HL)</span><b class="${semCump(pc)}" style="padding:1px 6px;border-radius:4px">${f0.format(pc*100)} %</b></div>
        <div class="prog"><span style="width:${Math.min(100,pc*100)}%"></span></div>
@@ -801,7 +801,7 @@ function renderSku(){
      ${FICHA_RES()?'':`<div class="card full"><h4>Todos los datos del SKU</h4><div class="cs">${esc(r.Marca)} · ${esc(r.Lines)} · ${esc(r.tipo)}</div>`}${FICHA_RES()?'':`<div class="kv">${kv.map(([k,v])=>`<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div></div>`}
     </div>`;
   $('skuIn').onchange=e=>{const m=String(e.target.value).split(' · ')[0].trim();if(rows.some(x=>String(x.Material)===m))openSku(m)};
-  $('foot').textContent=FICHA_RES()?'Clic en cualquier SKU de las otras pestañas abre su ficha aquí.':`Vista completa. Disponible para comercial = bodega + tránsitos − preventa de mañana − reserva de ${f1.format(RESERVA_DIAS)} días de FC (nunca más de lo que hay en bodega después de la preventa). Lo demás ve solo «Disponible» o «No disponible».`;
+  $('foot').textContent=FICHA_RES()?'Clic en cualquier SKU de las otras pestañas abre su ficha aquí.':'Clic en cualquier SKU de las otras pestañas abre su ficha aquí.';
   if(FICHA_RES())try{document.querySelector('.ph p, #vd, .ph .sub')&&(document.querySelector('.ph p, #vd, .ph .sub').textContent='Disponibilidad del producto para comprometer en nuevos pedidos.')}catch(e){}
   copyData={h:['Dato','Valor'],r:kv};
 }
@@ -1322,9 +1322,7 @@ function presInfo(){if(!document.body.classList.contains('pres'))return;const i=
 function presentar(on){document.body.classList.toggle('pres',on);if(on){try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()}catch(e){}if(!PRES_VISTAS.includes(VIEW))irVista('inicio');else{render();presInfo()}}else{try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}render()}}
 function presPaso(d){let i=PRES_VISTAS.indexOf(VIEW);if(i<0)i=0;else i=(i+d+PRES_VISTAS.length)%PRES_VISTAS.length;irVista(PRES_VISTAS[i])}
 $('presBtn').onclick=()=>presentar(true);
-function vistaTotal(on){VISTA_TOTAL=on;try{on?localStorage.setItem('vista_total','1'):localStorage.removeItem('vista_total')}catch(e){}
-  const t=document.createElement('div');t.textContent=on?'Vista completa':'Vista estándar';t.style.cssText='position:fixed;right:18px;bottom:18px;z-index:9999;background:rgba(18,20,24,.88);color:#fff;font-size:12px;padding:6px 12px;border-radius:999px;transition:opacity .6s';document.body.appendChild(t);setTimeout(()=>t.style.opacity='0',1100);setTimeout(()=>t.remove(),1800);
-  if(D)render()}
+function vistaTotal(on){VISTA_TOTAL=on;if(D)render()}
 {const logo=document.querySelector('.side img, .logo img, .brand img');if(logo)logo.addEventListener('click',e=>{if(e.detail===3&&!COMERCIAL)vistaTotal(!VISTA_TOTAL)})}
 document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey&&(e.key==='v'||e.key==='V')&&!COMERCIAL){e.preventDefault();vistaTotal(!VISTA_TOTAL)}});
 document.querySelectorAll('#presNav [data-pn]').forEach(b=>b.onclick=()=>{const v=b.dataset.pn;v==='x'?presentar(false):presPaso(+v)});
@@ -1509,7 +1507,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261223v';
+const APP_BUILD='20261223w';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
