@@ -795,10 +795,11 @@ function renderSku(){
        <div style="font-size:12px;color:var(--mute)">FC del mes: ${f0.format(fct)} HL · faltan ${f0.format(Math.max(0,fct-ent))} HL · al ritmo actual cierra en ${f0.format(ent/dia*30)} HL (${f0.format(dv(ent/dia*30,fct)*100)} % del FC)</div></div>
      <div class="card viz full"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><h4>¿Quién se lleva este producto?</h4><div class="cs">${PREV_MODO==='d1'?`Clientes con pedidos de este SKU para mañana: preventa D+1${D&&D.d1day?' (día '+D.d1day+')':''}.`:`Clientes con pedidos de este SKU en toda la preventa cargada: D+3${D&&D.dias&&D.dias.length?' (días '+D.dias[0]+' a '+D.dias[D.dias.length-1]+')':D&&D.d1day?' (desde el día '+D.d1day+')':''}.`}</div></div>
        <div class="seg" id="prevSeg"><button data-p="d1" class="${PREV_MODO==='d1'?'on':''}">Preventa D+1</button><button data-p="d3" class="${PREV_MODO==='d3'?'on':''}">Preventa D+3</button></div></div>${clientesHtml(SKU)}</div>
-     ${COMERCIAL?'':'<div class="card full"><h4>Todos los datos del SKU</h4>'}<div class="cs">${esc(r.Marca)} · ${esc(r.Lines)} · ${esc(r.tipo)}</div>${COMERCIAL?'':`<div class="kv">${kv.map(([k,v])=>`<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div></div>`}
+     ${COMERCIAL?'':`<div class="card full"><h4>Todos los datos del SKU</h4><div class="cs">${esc(r.Marca)} · ${esc(r.Lines)} · ${esc(r.tipo)}</div>`}${COMERCIAL?'':`<div class="kv">${kv.map(([k,v])=>`<div><span>${k}</span><b>${esc(v)}</b></div>`).join('')}</div></div>`}
     </div>`;
   $('skuIn').onchange=e=>{const m=String(e.target.value).split(' · ')[0].trim();if(rows.some(x=>String(x.Material)===m))openSku(m)};
-  $('foot').textContent='Clic en cualquier SKU de las otras pestañas abre su ficha aquí.';
+  $('foot').textContent=COMERCIAL?`Disponible para comercial = bodega + tránsitos − preventa de mañana − reserva logística de ${f1.format(RESERVA_DIAS)} días de FC (nunca más de lo que hay en bodega después de la preventa).`:'Clic en cualquier SKU de las otras pestañas abre su ficha aquí.';
+  if(COMERCIAL)try{document.querySelector('.ph p, #vd, .ph .sub')&&(document.querySelector('.ph p, #vd, .ph .sub').textContent='Disponibilidad del producto para comprometer en nuevos pedidos.')}catch(e){}
   copyData={h:['Dato','Valor'],r:kv};
 }
 
@@ -1500,7 +1501,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261223c';
+const APP_BUILD='20261223d';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
