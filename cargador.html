@@ -750,9 +750,10 @@ document.addEventListener('click',e=>{const s=e.target.closest('[data-sku]');if(
   const tr=e.target.closest('#tbl tbody tr[data-m]');if(tr&&!e.target.closest('th'))openSku(tr.dataset.m)});
 // Disponible: lo que queda por encima del mínimo operativo de cobertura
 const DIAS_MIN=+(CEN.minimo||1.5);
-function disponibleCom(r){const fcd=N(r['FC Dia']),bod=N(r['Inv. Piso']),tr=N(r['Inv. Transito'])+N(r.TMS),pv=N(r['Venta W+1']),res=DIAS_MIN*fcd;
-  const hl=Math.max(0,Math.min(bod-pv,bod+tr-pv-res)),cob=fcd?(bod+tr-pv)/fcd:Infinity,ux=N(r.conte)*N(r.presentacio);
-  return {hl,und:ux?hl*1e5/ux:0,um:r.UM||'',res,cob,bajo:fcd>0&&cob<DIAS_MIN}}
+function disponibleCom(r){// igual que PRD 1,5 PQ: bodega − 1,5 días de FC (sin tránsitos ni preventa)
+  const fcd=N(r['FC Dia']),bod=N(r['Inv. Piso']),res=DIAS_MIN*fcd,hl=Math.max(0,bod-res),ux=N(r.conte)*N(r.presentacio);
+  const prd=N(r['PRD 1,5 PQ']),und=prd>0?prd:(hl>0&&ux?hl*1e5/ux:0),cob=fcd?bod/fcd:Infinity;
+  return {hl,und:hl>0?und:0,um:r.UM||'',res,cob,bajo:fcd>0&&hl<=0}}
 function renderSku(){
   const dia=diaMes();
   const list=rows.filter(r=>N(r['Inv. Piso'])>0||N(r['FC Dia'])>0||N(r['Volumen Entregado'])>0||N(r['Inv. Transito'])>0);
@@ -791,7 +792,7 @@ function renderSku(){
     <div class="fgrid">
      ${FICHA_RES()?`<div class="card viz"><h4>Disponibilidad</h4><div class="cs">Unidades disponibles para nuevos pedidos.</div>
        <div style="margin-top:14px;font-size:28px;font-weight:800;color:${disp.hl>0?'var(--grn)':'var(--red)'}">${disp.hl>0?f0.format(disp.und)+' '+esc(disp.um):'No disponible'}</div>
-       <div class="cs" style="margin-top:6px">${disp.hl>0?'Disponible para comprometer en nuevos pedidos.':'Sin unidades disponibles para nuevos pedidos por ahora.'}</div></div>`:`<div class="card viz"><h4>Balance de inventario</h4><div class="cs">Lo que suma (azul) y lo que ya está comprometido (naranja), en HL. El saldo es el Riesgo HL.</div><div class="div">${bal}${FICHA_RES()?'':`<div>Mínimo operativo</div><div class="ax"></div><div class="v">−${f1.format(disp.res)}</div><div class="res">Disponible</div><div class="ax"></div><div class="v res">${f1.format(disp.hl)}</div>`}</div></div>`}
+       <div class="cs" style="margin-top:6px">${disp.hl>0?'Disponible para comprometer en nuevos pedidos.':'Sin unidades disponibles para nuevos pedidos por ahora.'}</div></div>`:`<div class="card viz"><h4>Balance de inventario</h4><div class="cs">Lo que suma (azul) y lo que ya está comprometido (naranja), en HL. El saldo es el Riesgo HL.</div><div class="div">${bal}</div></div>`}
      <div class="card viz"><h4>Entregas del mes por canal</h4><div class="cs">Día ${dia} del mes. ${f0.format(ent)} HL entregados.</div>${legendCan()}${can}
        <div style="margin-top:16px;font-size:12px;display:flex;justify-content:space-between"><span>Entregado vs FC acumulado (MTD ${f0.format(fcm)} HL)</span><b class="${semCump(pc)}" style="padding:1px 6px;border-radius:4px">${f0.format(pc*100)} %</b></div>
        <div class="prog"><span style="width:${Math.min(100,pc*100)}%"></span></div>
@@ -1506,7 +1507,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261226a';
+const APP_BUILD='20261229a';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
