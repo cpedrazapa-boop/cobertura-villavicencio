@@ -11,5 +11,6 @@ export const firebaseConfig = {
 // Correos (usuarios creados en Firebase Authentication) que pueden publicar datos.
 // Deben ser los mismos que están en las reglas de Firestore.
 export const EDITORES = [
-  "cpedrazapa@gmail.com"
+  "cpedrazapa@gmail.com",
+  "sabamian@hotmail.com"
 ];

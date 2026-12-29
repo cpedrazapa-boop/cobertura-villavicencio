@@ -8,7 +8,7 @@ service cloud.firestore {
       // Solo estos correos pueden publicar (los mismos de firebase-config.js)
       allow write: if col in ['cobertura', 'cobertura_AV24']
                    && request.auth != null
-                   && request.auth.token.email in ['cpedrazapa@gmail.com'];
+                   && request.auth.token.email in ['cpedrazapa@gmail.com', 'sabamian@hotmail.com'];
     }
   }
 }
