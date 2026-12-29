@@ -163,13 +163,13 @@ td.b{font-weight:700}
 .card .ch{background:#1f3a5f;color:#fff;font-weight:700;text-align:center;margin:-14px -16px 10px;padding:7px;border-radius:10px 10px 0 0;font-size:13px}
 .tsoc{position:relative;height:260px;display:flex;align-items:flex-end;gap:4px;padding:22px 0 0;border-bottom:1px solid var(--line)}
 .tsoc .col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;cursor:pointer}
-.tsoc .bar{width:78%;border-radius:4px 4px 0 0;min-height:2px}
+.tsoc .tbar{width:78%;border-radius:4px 4px 0 0;min-height:2px}
 .tsoc .lbl{font-size:10px;color:var(--mute);margin-bottom:3px;white-space:nowrap}
-.tsoc .col.sel .bar{outline:2px solid var(--ink);outline-offset:1px}
+.tsoc .col.sel .tbar{outline:2px solid var(--ink);outline-offset:1px}
 .tsox{display:flex;gap:4px;font-size:10px;color:var(--mute)}.tsox span{flex:1;text-align:center}
-.tsoc,.tsox{max-width:100%;overflow:hidden}.tsoc .col,.tsox span{min-width:0}.tsoc .lbl{font-size:clamp(8px,0.7vw,10px);overflow:visible}.tsoc .bar{width:82%}
+.tsoc,.tsox{max-width:100%;overflow:hidden}.tsoc .col,.tsox span{min-width:0}.tsoc .lbl{font-size:clamp(8px,0.7vw,10px);overflow:visible}
 .tsom{position:absolute;left:0;right:0;border-top:2px dashed #1f3a5f;pointer-events:none}
-.tsom i{position:absolute;right:0;top:-16px;font-size:10px;font-style:normal;color:var(--mute);background:var(--card);padding:0 3px}
+.tsom i{position:absolute;left:0;top:-16px;font-size:10px;font-style:normal;color:var(--mute);background:var(--card);padding:0 3px}
 
 /* ===== Identidad Bavaria + Inicio ===== */
 :root{--acc:#d50f25;--brand:#e30613;--num:'Manrope',Inter,system-ui,sans-serif}
@@ -939,7 +939,7 @@ async function renderTSO(){
   const pct=v=>f1.format(v*100)+' %',diaN=f=>+f.slice(8,10),nn=v=>v>0&&v<1?f1.format(v):f0.format(v);
   const tile=(h,v,cls)=>`<div class="tile nv big"><div class="h">${h}</div><div class="n ${cls||''}">${v}</div><div class="u">&nbsp;</div></div>`;
   const mx=Math.max(TSO_META*1.3,...porDia.map(x=>x.pct)),H=v=>v/mx*100;
-  const chart=`<div class="tsoc">${porDia.map(x=>`<div class="col ${x.f===TSO_SEL.dia?'sel':''}" data-f="${x.f}" data-tip="<b>Día ${diaN(x.f)}</b><br>TSO ${pct(x.pct)}<br>Stock out ${f0.format(x.so)} HL de ${f0.format(x.fc)} HL de FCST"><span class="lbl">${pct(x.pct)}</span><div class="bar" style="height:${H(x.pct)}%;background:${x.pct>TSO_META?'#de6070':'#4cc96f'}"></div></div>`).join('')}<div class="tsom" style="bottom:${H(TSO_META)}%"><i>meta ${pct(TSO_META)}</i></div></div><div class="tsox">${porDia.map(x=>`<span>${diaN(x.f)}</span>`).join('')}</div>`;
+  const chart=`<div class="tsoc">${porDia.map(x=>`<div class="col ${x.f===TSO_SEL.dia?'sel':''}" data-f="${x.f}" data-tip="<b>Día ${diaN(x.f)}</b><br>TSO ${pct(x.pct)}<br>Stock out ${f0.format(x.so)} HL de ${f0.format(x.fc)} HL de FCST"><span class="lbl">${pct(x.pct)}</span><div class="tbar" style="height:${H(x.pct)}%;background:${x.pct>TSO_META?'#de6070':'#4cc96f'}"></div></div>`).join('')}<div class="tsom" style="bottom:${H(TSO_META)}%"><i>meta ${pct(TSO_META)}</i></div></div><div class="tsox">${porDia.map(x=>`<span>${diaN(x.f)}</span>`).join('')}</div>`;
   const rowsDia=tDia.map(x=>`<tr data-sku="${esc(x.k)}"><td class="t">${esc(x.k)}</td><td class="t" title="${esc(x.d)}">${esc(x.d)}</td><td>${nn(x.p)}</td><td>${nn(x.fd)}</td><td class="${x.so>0?'c-r b':''}">${nn(x.so)}</td></tr>`).join('');
   const rowsMes=tMes.map(x=>`<tr data-sku="${esc(x.k)}"><td class="t">${esc(x.k)}</td><td class="t" title="${esc(x.d)}">${esc(x.d)}</td><td>${nn(x.fc)}</td><td>${nn(x.so)}</td><td class="${x.pct>TSO_META?'c-r b':''}">${pct(x.pct)}</td></tr>`).join('');
   $('charts').innerHTML=`<div class="tso-ctl">Mes <select id="tsoMes">${mesesOpc.map(m=>`<option ${m===TSO_SEL.mes?'selected':''}>${m}</option>`).join('')}</select>
@@ -1508,7 +1508,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261229b';
+const APP_BUILD='20261229c';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
