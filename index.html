@@ -167,6 +167,7 @@ td.b{font-weight:700}
 .tsoc .lbl{font-size:10px;color:var(--mute);margin-bottom:3px;white-space:nowrap}
 .tsoc .col.sel .bar{outline:2px solid var(--ink);outline-offset:1px}
 .tsox{display:flex;gap:4px;font-size:10px;color:var(--mute)}.tsox span{flex:1;text-align:center}
+.tsoc,.tsox{max-width:100%;overflow:hidden}.tsoc .col,.tsox span{min-width:0}.tsoc .lbl{font-size:clamp(8px,0.7vw,10px);overflow:visible}.tsoc .bar{width:82%}
 .tsom{position:absolute;left:0;right:0;border-top:2px dashed #1f3a5f;pointer-events:none}
 .tsom i{position:absolute;right:0;top:-16px;font-size:10px;font-style:normal;color:var(--mute);background:var(--card);padding:0 3px}
 
@@ -1507,7 +1508,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261229a';
+const APP_BUILD='20261229b';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
