@@ -1358,6 +1358,22 @@ $('lPass').addEventListener('keydown',e=>{if(e.key==='Enter')$('bLogin').click()
 $('bSalir').onclick=()=>signOut(AUTH);
 $('bCancel').onclick=()=>{$('upd').style.display='none'};
 function msg(t,e){$('msg').textContent=t;$('msg').className=e?'e':''}
+/* Números como texto: detecta si el archivo viene en formato español (1.234,5) o inglés (1,234.5) y los convierte */
+function normNums(rows){
+  const RX=/^-?\d[\d.,]*-?$/;let en=0,es=0;
+  for(const r of rows){if(!r)continue;for(const v of r){if(typeof v!=='string')continue;const t=v.trim();if(!RX.test(t))continue;
+    const d=t.lastIndexOf('.'),c=t.lastIndexOf(',');
+    if(d>=0&&c>=0){d>c?en++:es++;continue}
+    if(d>=0){const m=t.match(/\./g).length,dec=t.length-d-1;if(m===1&&dec!==3)en++}
+    if(c>=0){const m=t.match(/,/g).length,dec=t.length-c-1;if(m===1&&dec!==3)es++}}}
+  const ingles=en>es;
+  for(const r of rows){if(!r)continue;for(let i=0;i<r.length;i++){const v=r[i];if(typeof v!=='string')continue;const t=v.trim();if(!RX.test(t)||!/[.,]/.test(t))continue;
+    let x=t,neg=false;if(x.endsWith('-')){neg=true;x=x.slice(0,-1)}
+    if(x.startsWith('-')){neg=!neg;x=x.slice(1)}
+    if(ingles?!/^(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$/.test(x):!/^(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/.test(x))continue; // fechas y códigos se dejan como texto
+    x=ingles?x.replace(/,/g,''):x.replace(/\./g,'').replace(',','.');
+    if(!/^-?\d+(\.\d+)?$/.test(x))continue;const n=parseFloat(x);if(!isNaN(n))r[i]=neg?-n:n}}
+  return rows}
 /* Lee cualquier archivo: texto de SAP (UTF-16, tabulado), CSV, Excel o .xlsb (solo la hoja "Data TMS" si existe) */
 async function readFileRows(file){
   const buf=await file.arrayBuffer(),b=new Uint8Array(buf);
@@ -1367,12 +1383,12 @@ async function readFileRows(file){
     const lines=txt.replace(/^﻿/,'').split(/\r?\n/),first=lines.slice(0,12).join('\n');
     const cnt=c=>(first.split(c).length-1),d=cnt('\t')>cnt(',')&&cnt('\t')>cnt(';')?'\t':(cnt(';')>cnt(',')?';':',');
     const rows=lines.map(l=>l.split(d).map(v=>{v=v.replace(/^"|"$/g,'');return d===','&&/^-?\d+(\.\d+)?$/.test(v.trim())?Number(v):v}));
-    return [{name:file.name,rows}];
+    return [{name:file.name,rows:normNums(rows)}];
   }
   const names=XLSX.read(buf,{type:'array',bookSheets:true}).SheetNames;
   const want=names.filter(n=>/^data tms$/i.test(n.trim()));
   const wb=XLSX.read(buf,{type:'array',cellDates:true,dense:true,...(want.length?{sheets:want}:{})});
-  return wb.SheetNames.filter(n=>wb.Sheets[n]).map(n=>({name:n,rows:XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null})}));
+  return wb.SheetNames.filter(n=>wb.Sheets[n]).map(n=>({name:n,rows:normNums(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}))}));
 }
 const TIPOS={zexi:'ZEXI · inventario',tms:'TMS',prev:'Preventa',sl1:'SL base 1 · solicitado',sl2:'SL base 2 · entregado por canal',fc:'Pronóstico del mes · FC y ABC',cli:'Maestro de clientes · nombres',t1:'Tránsitos T1 · tractomulas',ing:'Ingresos al CD · MB51 de SAP'};
 const CODS=Object.keys(CENTROS);
@@ -1508,7 +1524,7 @@ function renderCen(){
   $('cenTbl').querySelectorAll('input[data-cap]').forEach(i=>i.oninput=()=>{const v=N(i.value),c=i.dataset.cap;if(pending&&pending[c]&&v>0){pending[c].capacidad=v;if(c===CENTRO){D.capacidad=v;render()}}});
 }
 let GUARD_P=null;
-const APP_BUILD='20261229d';
+const APP_BUILD='20261229e';
 // Si el navegador tiene guardada una versión vieja de esta página, avisar para recargar antes de publicar.
 (async()=>{try{const t=await (await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_BUILD='([^']+)'/);
   if(m&&m[1]!==APP_BUILD){const b=document.createElement('div');b.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:9999;background:#c8102e;color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.textContent='Hay una versión nueva de la página. Clic aquí para recargar antes de publicar.';b.onclick=()=>location.reload();document.body.appendChild(b);if($('bPub'))$('bPub').dataset.viejo='1'}}catch(e){}})();
