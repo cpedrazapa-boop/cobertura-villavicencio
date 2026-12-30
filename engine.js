@@ -26,21 +26,24 @@
 
   /* ---------- ZEXI_01 ---------- */
   function parseZexi(rows) {
-    const hi = findHeader(rows, ['material', 'alm']);
+    // versión en español (Material/Alm./Libre utiliz.) o en inglés (Material/SLoc/Unrestricted)
+    let hi = findHeader(rows, ['material', 'alm']); if (hi < 0) hi = findHeader(rows, ['material', 'sloc']);
     if (hi < 0) throw new Error('ZEXI_01: no encontré los encabezados "Material" y "Alm."');
     const h = rows[hi];
     const c = {
-      mat: colIdx(h, 'material'), ce: colIdx(h, 'ce.', 'centro', 'ce'), alm: colIdx(h, 'alm.', 'almacen', 'alm'),
-      libre: colIdx(h, 'libre utiliz.', 'libre utilizacion', 'libre'), ctrl: colIdx(h, 'in control-cal', 'en control calidad', 'control'),
-      bloq: colIdx(h, 'bloqueado')
+      mat: colIdx(h, 'material'), ce: colIdx(h, 'ce.', 'centro', 'ce', 'plnt', 'plant'), alm: colIdx(h, 'alm.', 'almacen', 'alm', 'sloc', 'storage location'),
+      libre: colIdx(h, 'libre utiliz.', 'libre utilizacion', 'libre', 'unrestricted'), ctrl: colIdx(h, 'in control-cal', 'en control calidad', 'control', 'in qual. insp.', 'in quality insp.', 'quality'),
+      bloq: colIdx(h, 'bloqueado', 'blocked')
     };
-    const cDesc = colIdx(h, 'descripcion del material', 'texto breve de material', 'descripcion'), cUmb = colIdx(h, 'umb', 'um base');
+    let cDesc = colIdx(h, 'descripcion del material', 'texto breve de material', 'descripcion', 'material description'), cUmb = colIdx(h, 'umb', 'um base', 'bun', 'base unit');
+    // en la versión en inglés la descripción va en la columna sin encabezado justo después de Material
+    if (cDesc < 0) { const j = colIdx(h, 'material') + 1; if (j > 0 && !String(h[j] ?? '').trim()) cDesc = j; }
     const miss = Object.entries(c).filter(([k, v]) => v < 0 && k !== 'ce').map(([k]) => k);
     if (miss.length) throw new Error('ZEXI_01: faltan columnas (' + miss.join(', ') + ')');
     const out = [];
     for (let i = hi + 1; i < rows.length; i++) {
       const r = rows[i]; if (!r || r[c.mat] == null || r[c.mat] === '') continue;
-      out.push({ mat: key(r[c.mat]), ce: c.ce >= 0 ? key(r[c.ce]) : '', alm: key(r[c.alm]), libre: num(r[c.libre]), ctrl: num(r[c.ctrl]), bloq: num(r[c.bloq]), desc: cDesc >= 0 ? String(r[cDesc] ?? '').trim() : '', umb: cUmb >= 0 ? String(r[cUmb] ?? '').trim() : '' });
+      out.push({ mat: key(r[c.mat]), ce: c.ce >= 0 ? key(r[c.ce]) : '', alm: key(r[c.alm]), libre: num(r[c.libre]), ctrl: num(r[c.ctrl]), bloq: num(r[c.bloq]), desc: cDesc >= 0 ? String(r[cDesc] ?? '').trim() : '', umb: cUmb >= 0 ? String(r[cUmb] ?? '').trim() : (String([...r].reverse().find(v => /^[A-Z]{1,3}$/.test(String(v ?? '').trim())) ?? '').trim()) });
     }
     if (!out.length) throw new Error('ZEXI_01: el archivo no tiene filas de datos');
     return out;
@@ -278,10 +281,10 @@
       if (!/^\d+$/.test(r[0])) continue;
       const iC = r.findIndex((v, j) => j > 12 && /^AV\d+$/i.test(v)); if (iC < 0) continue;
       const fecha = r.find(v => /^\d{2}\.\d{2}\.\d{4}$/.test(v)) || '';
-      const iQ = r.findIndex((v, j) => j > 10 && j < iC && /^-?[\d.]+,\d+$/.test(v));
+      const iQ = r.findIndex((v, j) => j > 10 && j < iC && (typeof r0[j] === 'number' || /^-?[\d.]+,\d+$/.test(v)));
       const iU = r.findIndex((v, j) => j > iQ && /^[A-Z]{2,3}$/.test(v) && j < iC);
       const origen = r.filter((v, j) => j > 11 && j < iQ && /^[A-Z]{2}\d{2}$/.test(v)).pop() || '';
-      out.push({ mat: key(r[0]), desc: r[2] || '', entrega: r[6] || '', fecha: fecha ? fecha.split('.').reverse().join('-') : '',
+      out.push({ mat: key(r[0]), desc: r[2] || '', entrega: (r.find((v, j) => j > 2 && /^\d{8,}$/.test(v)) || r[6] || ''), fecha: fecha ? fecha.split('.').reverse().join('-') : '',
         cant: iQ >= 0 ? num(r[iQ]) : 0, umb: iU >= 0 ? r[iU] : 'UN',
         ce: r[iC].toUpperCase(), alm: r[iC + 1] || '', placa: r[iC + 2] || '', origen });
     }
@@ -294,7 +297,7 @@
     for (let i = 0; i < Math.min(rows.length, 12); i++) if ((rows[i] || []).some(v => /listado de transitos/i.test(norm(v)))) return 't1';
     if (findHeader(rows, ['material', 'no entrega']) >= 0 && findHeader(rows, ['placa']) >= 0) return 't1';
     if (findHeader(rows, ['cmv']) >= 0 && rows.slice(0, 15).some(r => (r || []).some(v => /^doc\.mat/.test(norm(v))))) return 'ing';
-    if (findHeader(rows, ['material', 'alm']) >= 0) return 'zexi';
+    if (findHeader(rows, ['material', 'alm']) >= 0 || findHeader(rows, ['material', 'sloc']) >= 0) return 'zexi';
     if (findHeader(rows, ['cd', 'sku_demanda']) >= 0) return 'fc';
     if (findHeader(rows, ['shipment destination location id', 'sku', 'hl']) >= 0 || findHeader(rows, ['llave', 'hl']) >= 0) return 'tms';
     if (findHeader(rows, ['cd', 'sku', 'tipopedido']) >= 0) return 'prev';
@@ -417,6 +420,6 @@
     return { name: n, rows: XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: true, defval: null }) };
   }
 
-  const api = { VERSION: '20261217i', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, parseIngresos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
+  const api = { VERSION: '20261230a', COLUMNS, parseZexi, parseTms, parsePreventa, parseSL, parseFC, parseClientes, parseTransitos, parseIngresos, abcDe, classify, compute, pickSheet, weeknum, norm, num, key };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);
